@@ -25,6 +25,34 @@
     cardShare: null
   };
 
+  /* ---------------- GA4 (gtag.js) ---------------- */
+  function gaEvent(name, params) {
+    try {
+      if (typeof window.gtag === 'function') window.gtag('event', name, params || {});
+    } catch (e) {}
+  }
+  function findItem(id) {
+    for (var i = 0; i < FD.ITEMS.length; i++) { if (FD.ITEMS[i].id === id) return FD.ITEMS[i]; }
+    return null;
+  }
+  /* 쿠팡 파트너스 개운템 링크 클릭 추적 (운세 결과·성향테스트 결과 공통) */
+  function onItemLinkClick(ev) {
+    var a = ev.target && ev.target.closest ? ev.target.closest('a.item-link') : null;
+    if (!a) return;
+    var card = a.closest ? a.closest('.item-card') : null;
+    var itemId = card ? card.getAttribute('data-item') : '';
+    var item = findItem(itemId);
+    gaEvent('coupang_click', {
+      item_id: itemId || 'unknown',
+      item_name: item ? item.short : '',
+      element: item ? ELEMENTS[item.element].name : '',
+      price: item ? item.price : 0,
+      link_placement: a.closest('#quiz-result') ? 'quiz' : 'fortune',
+      link_url: item ? item.link : a.href,
+      transport_type: 'beacon'
+    });
+  }
+
   /* ---------------- helpers ---------------- */
   function $(sel, root) { return (root || document).querySelector(sel); }
   function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
@@ -368,8 +396,15 @@
 
   function itemsFor(el) { return FD.ITEMS.filter(function (it) { return it.element === el; }); }
 
-  function renderFortune(result) {
+  function renderFortune(result, source) {
     state.result = result;
+    gaEvent('fortune_result', {
+      score: result.score,
+      grade: result.grade,
+      day_master: result.dm.title,
+      deficient_elements: result.deficient.map(function (k) { return ELEMENTS[k].name; }).join(','),
+      source: source || 'form'
+    });
     var host = $('#fortune-result');
     var p = result.pillars;
     var dm = result.dm;
@@ -1097,6 +1132,12 @@
     var el = ELEMENTS[t.element];
     var items = itemsFor(t.element);
     var ref = state.quiz.ref && QD.TYPES[state.quiz.ref] ? state.quiz.ref : null;
+    gaEvent('test_result', {
+      type_code: code,
+      type_name: t.name,
+      element: el.name,
+      source: opts.updateUrl ? 'quiz' : 'shared_link'
+    });
 
     var bannerHtml = '';
     if (ref && !opts.fromResult && !state.quiz.answers.length) {
@@ -1245,7 +1286,7 @@
     try {
       var inp = { name: name, year: y, month: m, day: dd, isLunar: cal === 'l', leap: leap, hour: hour, minute: minute, gender: gender };
       var res = computeFortune(inp);
-      renderFortune(res);
+      renderFortune(res, 'shared_link');
       $('#fortune-hero').hidden = true;
       return true;
     } catch (e) { return false; }
@@ -1282,6 +1323,7 @@
   }
 
   function initEvents() {
+    document.addEventListener('click', onItemLinkClick);
     $$('.tab').forEach(function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); }); });
     $('#quiz-start').addEventListener('click', startQuiz);
 
