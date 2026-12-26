@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>2027 정미년 신년운세 · 성향 테스트</title>
+  <meta name="description" content="2027 정미년(붉은 양의 해) 신년운세와 부족한 오행을 채워 주는 개운템, 연말·새해 생존 본능 성향 테스트. 생년월일만 넣으면 사주팔자·오행을 직접 계산해 2027년 총운과 월별 흐름을 알려 드립니다. 무료 · 로그인 없음.">
+  <meta name="theme-color" content="#17110e">
+  <meta property="og:title" content="2027 정미년 신년운세 · 성향 테스트">
+  <meta property="og:description" content="붉은 양의 해, 내 사주에 부족한 기운과 2027년 개운템 찾기. 8문항 성향 테스트로 친구와 궁합도 비교해 보세요!">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c8402c'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23fff7e8' font-family='serif'%3E%E7%BE%8A%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@600;700;900&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="styles.css">
+  <script>
+    window.__errs = [];
+    window.addEventListener('error', function (e) { window.__errs.push(String(e.message || e)); });
+    window.addEventListener('unhandledrejection', function (e) { window.__errs.push('rejection: ' + String(e.reason)); });
+  </script>
+</head>
+<body>
+  <div class="bg-orbs" aria-hidden="true"><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="./" aria-label="2027 정미년 신년운세 홈">
+        <span class="brand-mark" aria-hidden="true">羊</span>
+        <span class="brand-text">2027 정미년<small>신년운세 · 성향테스트</small></span>
+      </a>
+    </div>
+    <nav class="tabs" role="tablist" aria-label="메뉴">
+      <button class="tab is-active" id="tab-fortune" role="tab" aria-selected="true" aria-controls="view-fortune" data-tab="fortune">🔮 신년운세</button>
+      <button class="tab" id="tab-quiz" role="tab" aria-selected="false" aria-controls="view-quiz" data-tab="quiz">🎯 성향테스트</button>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <!-- ============ 신년운세 ============ -->
+    <section id="view-fortune" class="view" role="tabpanel" aria-labelledby="tab-fortune">
+      <div class="hero" id="fortune-hero">
+        <p class="eyebrow">2027 丁未年 · 붉은 양의 해</p>
+        <h1>내 사주에 <em>부족한 기운</em>을<br>2027년에 채워 드릴게요</h1>
+        <p class="hero-sub">생년월일만 넣으면 사주팔자와 오행을 직접 계산해<br>2027년 총운 · 월별 흐름 · 개운템을 알려 드립니다.</p>
+        <div class="hero-badges"><span>무료</span><span>1초 계산</span><span>로그인 없음</span></div>
+      </div>
+
+      <form id="fortune-form" class="card form-card" novalidate>
+        <h2 class="card-title">생년월일 입력</h2>
+        <div class="field">
+          <label for="f-name">이름 <span class="opt">(선택)</span></label>
+          <input id="f-name" type="text" maxlength="12" placeholder="결과에 표시할 이름" autocomplete="off" enterkeyhint="done">
+        </div>
+
+        <div class="field">
+          <span class="label" id="cal-label">달력</span>
+          <div class="seg" id="cal-seg" role="group" aria-labelledby="cal-label">
+            <button type="button" class="seg-btn is-active" data-cal="s" aria-pressed="true">양력</button>
+            <button type="button" class="seg-btn" data-cal="l" aria-pressed="false">음력</button>
+            <label class="leap" id="leap-wrap" hidden><input type="checkbox" id="f-leap"> 윤달</label>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" id="date-label">생년월일</span>
+          <div class="date-row" role="group" aria-labelledby="date-label">
+            <select id="f-year" aria-label="태어난 해"></select>
+            <select id="f-month" aria-label="태어난 달"></select>
+            <select id="f-day" aria-label="태어난 날"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">태어난 시간 <span class="opt">(선택)</span></span>
+          <label class="check"><input type="checkbox" id="f-notime" checked> 태어난 시간을 몰라요</label>
+          <div class="time-row" id="time-row" hidden>
+            <select id="f-hour" aria-label="태어난 시"></select>
+            <select id="f-minute" aria-label="태어난 분"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" id="gender-label">성별 <span class="opt">(대운 계산용, 선택)</span></span>
+          <div class="seg" id="gender-seg" role="group" aria-labelledby="gender-label">
+            <button type="button" class="seg-btn" data-gender="f" aria-pressed="false">여성</button>
+            <button type="button" class="seg-btn" data-gender="m" aria-pressed="false">남성</button>
+            <button type="button" class="seg-btn is-active" data-gender="" aria-pressed="true">선택 안 함</button>
+          </div>
+        </div>
+
+        <p class="form-err" id="form-err" role="alert" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit" id="fortune-submit">내 2027 운세 보기 ✨</button>
+        <p class="hint">재미와 참고용입니다. 실제 운세는 스스로의 선택이 만듭니다.</p>
+      </form>
+
+      <div id="fortune-result" hidden></div>
+    </section>
+
+    <!-- ============ 성향 테스트 ============ -->
+    <section id="view-quiz" class="view" role="tabpanel" aria-labelledby="tab-quiz" hidden>
+      <div class="hero">
+        <p class="eyebrow">연말 · 새해 바이럴 테스트</p>
+        <h1>2027 <em>생존 본능</em> 성향 테스트</h1>
+        <p class="hero-sub">8문항 · 1분이면 끝! 새해의 나는 어떤 양(羊)인지,<br>친구와 궁합 코드도 비교해 보세요.</p>
+      </div>
+
+      <div id="quiz-intro" class="card quiz-intro-card">
+        <div class="quiz-intro-emoji" aria-hidden="true">🐑</div>
+        <h2 class="card-title">나는 2027년에 어떤 양일까?</h2>
+        <p class="quiz-intro-desc">돌진 vs 충전, 즉흥 vs 계획, 직진 vs 관찰.<br>8가지 질문으로 8마리 양 중 내 타입을 찾아 드려요.</p>
+        <ul class="quiz-intro-list">
+          <li><b>8문항</b> · 1분이면 끝</li>
+          <li><b>8가지 양 캐릭터</b> · 결과 카드 저장</li>
+          <li><b>친구와 궁합</b> · 링크만 보내면 끝</li>
+        </ul>
+        <button class="btn btn-primary btn-block" type="button" id="quiz-start">테스트 시작하기 🎯</button>
+      </div>
+
+      <div id="quiz-play" hidden></div>
+      <div id="quiz-result" hidden></div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <p class="disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
+    <p class="footer-note">가격·리뷰 수는 2026년 12월 26일 확인값이며 실제 가격은 변동될 수 있습니다.</p>
+    <p class="footer-note">운세·테스트 결과는 전통 역법과 재미 요소를 바탕으로 한 참고용 콘텐츠입니다.</p>
+    <p class="footer-copy">2027 정미년 신년운세 · 성향 테스트</p>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="modal" id="card-modal" hidden>
+    <div class="modal-backdrop" data-modal-close="1"></div>
+    <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h3 id="modal-title">결과 카드</h3>
+        <button class="modal-x" type="button" id="modal-close" aria-label="닫기">✕</button>
+      </div>
+      <div class="modal-img"><img id="card-img" alt="저장할 결과 카드 미리보기"></div>
+      <p class="modal-hint">스마트폰에서는 이미지를 길게 눌러 저장하거나, 아래 버튼으로 저장하세요.</p>
+      <div class="modal-actions">
+        <button class="btn btn-primary" type="button" id="card-download">이미지 저장 (PNG)</button>
+        <button class="btn btn-ghost" type="button" id="card-share2">공유하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="vendor/korean-lunar-calendar.min.js"></script>
+  <script src="data/fortune_data.js"></script>
+  <script src="data/quiz_data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
