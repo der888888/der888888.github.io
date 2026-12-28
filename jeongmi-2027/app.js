@@ -8,6 +8,9 @@
 
   var FD = window.FORTUNE_DATA;
   var QD = window.QUIZ_DATA;
+  var TD = window.TAROT_DATA;
+  var CMD = window.COMPAT_DATA;
+  var CD = window.COOKIE_DATA;
   var ELEMENTS = FD.ELEMENTS;
   var EL_ORDER = FD.ELEMENT_ORDER;
   var STEMS = FD.STEMS;
@@ -21,6 +24,9 @@
     input: null,
     result: null,
     quiz: { idx: 0, answers: [], type: null, ref: null },
+    tarot: { topic: 'all', nonce: 0, board: null, picked: null, result: null },
+    compat: { result: null },
+    cookie: { nonce: 0, seed: null, opened: false, cracking: false, result: null },
     cardCanvas: null,
     cardShare: null
   };
@@ -42,12 +48,17 @@
     var card = a.closest ? a.closest('.item-card') : null;
     var itemId = card ? card.getAttribute('data-item') : '';
     var item = findItem(itemId);
+    var placement = 'fortune';
+    if (a.closest('#quiz-result')) placement = 'quiz';
+    else if (a.closest('#tarot-result')) placement = 'tarot';
+    else if (a.closest('#compat-result')) placement = 'compat';
+    else if (a.closest('#cookie-result')) placement = 'cookie';
     gaEvent('coupang_click', {
       item_id: itemId || 'unknown',
       item_name: item ? item.short : '',
       element: item ? ELEMENTS[item.element].name : '',
       price: item ? item.price : 0,
-      link_placement: a.closest('#quiz-result') ? 'quiz' : 'fortune',
+      link_placement: placement,
       link_url: item ? item.link : a.href,
       transport_type: 'beacon'
     });
@@ -1234,22 +1245,874 @@
     if (opts.updateUrl) window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  /* =========================================================
+     공통: 오늘 날짜 키 · 사주 핵심 계산(궁합용)
+     ========================================================= */
+  function dateKeyToday() {
+    var d = new Date();
+    return '' + d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate());
+  }
+
+  /* 사람 한 명의 만세력·오행 핵심값 (computeFortune과 같은 규칙) */
+  function computeSajuLite(inp) {
+    if (!window.KoreanLunarCalendar) throw new Error('LUNAR_LIB_MISSING');
+    var klc = new window.KoreanLunarCalendar();
+    var solar;
+    if (inp.isLunar) {
+      if (!klc.setLunarDate(inp.year, inp.month, inp.day, !!inp.leap)) {
+        var e1 = new Error('INVALID_LUNAR'); e1.code = 'INVALID_LUNAR'; throw e1;
+      }
+      var s = klc.getSolarCalendar();
+      solar = { year: s.year, month: s.month, day: s.day };
+    } else {
+      var dt = new Date(Date.UTC(inp.year, inp.month - 1, inp.day));
+      if (dt.getUTCFullYear() !== inp.year || dt.getUTCMonth() !== inp.month - 1 || dt.getUTCDate() !== inp.day) {
+        var e2 = new Error('INVALID_SOLAR'); e2.code = 'INVALID_SOLAR'; throw e2;
+      }
+      solar = { year: inp.year, month: inp.month, day: inp.day };
+    }
+    klc.setSolarDate(solar.year, solar.month, solar.day);
+    var lunar = klc.getLunarCalendar();
+    var yp = yearPillar(solar);
+    var mp = monthPillar(solar);
+    var d60 = dayGapja60(solar.year, solar.month, solar.day);
+    var dp = { stem: d60 % 10, branch: d60 % 12 };
+
+    var raw = { wood: 0, fire: 0, earth: 0, metal: 0, water: 0 };
+    raw[STEMS[yp.stem].el]++; raw[BRANCHES[yp.branch].el]++;
+    raw[STEMS[mp.stem].el]++; raw[BRANCHES[mp.branch].el]++;
+    raw[STEMS[dp.stem].el]++; raw[BRANCHES[dp.branch].el]++;
+    var weighted = { wood: raw.wood, fire: raw.fire, earth: raw.earth, metal: raw.metal, water: raw.water };
+    weighted[BRANCHES[mp.branch].el] += 1; // 월지(계절) 가중
+    var totalW = 0;
+    EL_ORDER.forEach(function (k) { totalW += weighted[k]; });
+    var pct = {};
+    EL_ORDER.forEach(function (k) { pct[k] = Math.round(weighted[k] / totalW * 100); });
+    var sorted = EL_ORDER.slice().sort(function (a, b) {
+      if (weighted[a] !== weighted[b]) return weighted[a] - weighted[b];
+      if (raw[a] !== raw[b]) return raw[a] - raw[b];
+      return ELEMENTS[a].order - ELEMENTS[b].order;
+    });
+    var minW = weighted[sorted[0]];
+    var deficient = sorted.filter(function (k) { return weighted[k] === minW; }).slice(0, 2);
+    if (!deficient.length) deficient = [sorted[0]];
+    var excess = sorted[sorted.length - 1];
+    var yongsin = deficient[0];
+    var top = sorted.slice().reverse().slice(0, 2);
+    return {
+      solar: solar, lunar: lunar, yp: yp, mp: mp, dp: dp,
+      raw: raw, weighted: weighted, pct: pct, sorted: sorted,
+      deficient: deficient, excess: excess, yongsin: yongsin, dm: FD.DAY_MASTER[dp.stem], top: top, totalW: totalW
+    };
+  }
+
+  /* =========================================================
+     🃏 오늘의 타로
+     ========================================================= */
+  var TAROT_SYMBOL_INNER = {
+    0: '<circle cx="98" cy="42" r="15" fill="currentColor" opacity=".16"/><circle cx="98" cy="42" r="15"/><line x1="98" y1="14" x2="98" y2="21"/><line x1="98" y1="63" x2="98" y2="70"/><line x1="70" y1="42" x2="77" y2="42"/><line x1="119" y1="42" x2="126" y2="42"/><line x1="78" y1="22" x2="83" y2="27"/><line x1="113" y1="57" x2="118" y2="62"/><line x1="118" y1="22" x2="113" y2="27"/><line x1="83" y1="57" x2="78" y2="62"/><path d="M20 122 C44 100 60 116 76 102 C92 88 106 104 120 92" stroke-dasharray="2 9"/><path d="M38 56 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5 z" fill="currentColor" stroke="none"/>',
+    1: '<path d="M44 56 C44 38 72 38 72 56 C72 74 100 74 100 56 C100 38 72 38 72 56 C72 74 44 74 44 56 Z"/><line x1="70" y1="80" x2="70" y2="120"/><path d="M70 78 l0 -8"/><path d="M28 32 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z" fill="currentColor" stroke="none"/><path d="M112 84 l3 8 8 3 -8 3 -3 8 -3 -8 -8 -3 8 -3 z" fill="currentColor" stroke="none"/><circle cx="70" cy="122" r="4" fill="currentColor"/>',
+    2: '<path d="M62 20 A24 24 0 1 0 90 58 A19 19 0 1 1 62 20 Z" fill="currentColor" opacity=".18"/><path d="M62 20 A24 24 0 1 0 90 58 A19 19 0 1 1 62 20 Z"/><rect x="24" y="74" width="18" height="50" rx="4"/><rect x="98" y="74" width="18" height="50" rx="4"/><line x1="33" y1="74" x2="33" y2="124"/><line x1="107" y1="74" x2="107" y2="124"/><rect x="52" y="82" width="36" height="34" rx="5" fill="currentColor" opacity=".14"/><rect x="52" y="82" width="36" height="34" rx="5"/><line x1="60" y1="93" x2="80" y2="93"/><line x1="60" y1="104" x2="80" y2="104"/>',
+    3: '<path d="M36 52 L46 26 L62 44 L70 20 L78 44 L94 26 L104 52 Z" fill="currentColor" opacity=".18"/><path d="M36 52 L46 26 L62 44 L70 20 L78 44 L94 26 L104 52 Z"/><line x1="36" y1="52" x2="104" y2="52"/><path d="M70 122 C46 100 40 84 54 74 C63 68 70 76 70 82 C70 76 77 68 86 74 C100 84 94 100 70 122 Z" fill="currentColor" opacity=".14"/><path d="M70 122 C46 100 40 84 54 74 C63 68 70 76 70 82 C70 76 77 68 86 74 C100 84 94 100 70 122 Z"/>',
+    4: '<path d="M34 118 L34 54 L50 54 L50 70 L63 70 L63 44 L77 44 L77 70 L90 70 L90 54 L106 54 L106 118 Z" fill="currentColor" opacity=".15"/><path d="M34 118 L34 54 L50 54 L50 70 L63 70 L63 44 L77 44 L77 70 L90 70 L90 54 L106 54 L106 118 Z"/><line x1="24" y1="120" x2="116" y2="120"/><circle cx="70" cy="26" r="8"/>',
+    5: '<circle cx="44" cy="40" r="12"/><line x1="52" y1="50" x2="102" y2="110"/><path d="M92 94 l12 0 M98 104 l12 0"/><circle cx="96" cy="40" r="12"/><line x1="88" y1="50" x2="38" y2="110"/><path d="M48 94 l-12 0 M42 104 l-12 0"/>',
+    6: '<path d="M70 60 C58 46 42 48 44 62 C45 72 58 80 70 90 C82 80 95 72 96 62 C98 48 82 46 70 60 Z" fill="currentColor" opacity=".16"/><path d="M70 60 C58 46 42 48 44 62 C45 72 58 80 70 90 C82 80 95 72 96 62 C98 48 82 46 70 60 Z"/><circle cx="52" cy="106" r="17"/><circle cx="88" cy="106" r="17"/>',
+    7: '<circle cx="70" cy="88" r="30"/><circle cx="70" cy="88" r="8" fill="currentColor"/><line x1="70" y1="58" x2="70" y2="118"/><line x1="40" y1="88" x2="100" y2="88"/><line x1="49" y1="67" x2="91" y2="109"/><line x1="91" y1="67" x2="49" y2="109"/><path d="M34 46 L106 46 M48 46 L48 28 L92 28 L92 46"/>',
+    8: '<circle cx="70" cy="76" r="42"/><path d="M70 42 C82 58 92 68 92 84 C92 98 82 108 70 108 C58 108 48 98 48 84 C48 72 58 64 62 50 C66 58 70 58 70 42 Z" fill="currentColor" opacity=".18"/><path d="M70 42 C82 58 92 68 92 84 C92 98 82 108 70 108 C58 108 48 98 48 84 C48 72 58 64 62 50 C66 58 70 58 70 42 Z"/>',
+    9: '<line x1="40" y1="24" x2="40" y2="118"/><path d="M40 24 C52 14 64 16 70 24"/><rect x="68" y="42" width="40" height="56" rx="8" fill="currentColor" opacity=".15"/><rect x="68" y="42" width="40" height="56" rx="8"/><line x1="88" y1="42" x2="88" y2="28"/><line x1="78" y1="28" x2="98" y2="28"/><path d="M88 56 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4 z" fill="currentColor" stroke="none"/>',
+    10: '<circle cx="70" cy="70" r="46"/><circle cx="70" cy="70" r="38"/><circle cx="70" cy="70" r="10" fill="currentColor" opacity=".25"/><line x1="70" y1="24" x2="70" y2="116"/><line x1="24" y1="70" x2="116" y2="70"/><line x1="38" y1="38" x2="102" y2="102"/><line x1="102" y1="38" x2="38" y2="102"/><line x1="52" y1="28" x2="88" y2="112"/><line x1="88" y1="28" x2="52" y2="112"/><line x1="28" y1="52" x2="112" y2="88"/><line x1="28" y1="88" x2="112" y2="52"/>',
+    11: '<line x1="70" y1="20" x2="70" y2="118"/><line x1="30" y1="34" x2="110" y2="34"/><path d="M30 34 L16 72 L44 72 Z" fill="currentColor" opacity=".14"/><path d="M30 34 L16 72 L44 72 Z"/><line x1="12" y1="72" x2="48" y2="72"/><path d="M110 34 L96 72 L124 72 Z" fill="currentColor" opacity=".14"/><path d="M110 34 L96 72 L124 72 Z"/><line x1="92" y1="72" x2="128" y2="72"/><line x1="50" y1="118" x2="90" y2="118"/>',
+    12: '<line x1="24" y1="24" x2="116" y2="24"/><line x1="70" y1="24" x2="70" y2="44"/><circle cx="70" cy="56" r="12"/><path d="M70 68 L70 96 M70 96 L54 120 M70 96 L86 120 M70 78 L50 62 M70 78 L90 62"/>',
+    13: '<path d="M28 36 C62 22 102 38 116 70 C96 52 66 48 44 58 Z" fill="currentColor" opacity=".18"/><path d="M28 36 C62 22 102 38 116 70 C96 52 66 48 44 58 Z"/><line x1="44" y1="56" x2="98" y2="122"/><circle cx="104" cy="104" r="9"/>',
+    14: '<path d="M26 42 L62 42 L44 74 Z" fill="currentColor" opacity=".14"/><path d="M26 42 L62 42 L44 74 Z"/><path d="M78 66 L114 66 L96 98 Z" fill="currentColor" opacity=".14"/><path d="M78 66 L114 66 L96 98 Z"/><path d="M44 74 C54 86 68 92 80 92" stroke-dasharray="2 7"/><path d="M70 18 C70 18 78 30 78 36 A8 8 0 0 1 62 36 C62 30 70 18 70 18 Z"/>',
+    15: '<circle cx="70" cy="72" r="42"/><path d="M70 32 L94 108 L38 62 L102 62 L46 108 Z"/><path d="M42 46 C32 34 34 22 44 18 M98 46 C108 34 106 22 96 18"/><path d="M40 20 l4 10 10 4 -10 4 -4 10 -4 -10 -10 -4 10 -4 z" fill="currentColor" stroke="none"/>',
+    16: '<rect x="50" y="52" width="40" height="70" rx="4" fill="currentColor" opacity=".15"/><rect x="50" y="52" width="40" height="70" rx="4"/><path d="M44 52 L52 38 L61 52 L70 34 L79 52 L88 38 L96 52"/><path d="M104 16 L78 58 L90 58 L70 100 L98 52 L86 52 Z" fill="currentColor" stroke="none"/>',
+    17: '<path d="M70 22 L80 56 L114 70 L80 84 L70 118 L60 84 L26 70 L60 56 Z" fill="currentColor" opacity=".18"/><path d="M70 22 L80 56 L114 70 L80 84 L70 118 L60 84 L26 70 L60 56 Z"/><circle cx="108" cy="28" r="3" fill="currentColor"/><circle cx="30" cy="110" r="3" fill="currentColor"/><circle cx="118" cy="106" r="2.5" fill="currentColor"/>',
+    18: '<path d="M88 26 A44 44 0 1 0 106 106 A35 35 0 1 1 88 26 Z" fill="currentColor" opacity=".18"/><path d="M88 26 A44 44 0 1 0 106 106 A35 35 0 1 1 88 26 Z"/><path d="M94 60 C94 60 106 76 106 86 A12 12 0 0 1 82 86 C82 76 94 60 94 60 Z"/>',
+    19: '<circle cx="70" cy="70" r="24" fill="currentColor" opacity=".22"/><circle cx="70" cy="70" r="24"/><line x1="70" y1="24" x2="70" y2="12"/><line x1="70" y1="116" x2="70" y2="128"/><line x1="24" y1="70" x2="12" y2="70"/><line x1="116" y1="70" x2="128" y2="70"/><line x1="38" y1="38" x2="30" y2="30"/><line x1="102" y1="38" x2="110" y2="30"/><line x1="38" y1="102" x2="30" y2="110"/><line x1="102" y1="102" x2="110" y2="110"/><line x1="52" y1="30" x2="48" y2="20"/><line x1="88" y1="30" x2="92" y2="20"/><line x1="52" y1="110" x2="48" y2="120"/><line x1="88" y1="110" x2="92" y2="120"/>',
+    20: '<rect x="22" y="62" width="68" height="14" rx="7"/><path d="M86 54 L116 38 L116 100 L86 84 Z" fill="currentColor" opacity=".18"/><path d="M86 54 L116 38 L116 100 L86 84 Z"/><line x1="46" y1="48" x2="46" y2="62"/><line x1="60" y1="48" x2="60" y2="62"/><path d="M84 24 L114 32 L84 40 Z" fill="currentColor" stroke="none"/>',
+    21: '<ellipse cx="70" cy="70" rx="40" ry="52"/><ellipse cx="70" cy="70" rx="40" ry="52" stroke-dasharray="9 7"/><circle cx="70" cy="70" r="10" fill="currentColor" opacity=".25"/><circle cx="24" cy="26" r="5"/><circle cx="116" cy="26" r="5"/><circle cx="24" cy="114" r="5"/><circle cx="116" cy="114" r="5"/>'
+  };
+
+  function tarotSymbolSvg(id) {
+    var inner = TAROT_SYMBOL_INNER[id] || '';
+    return '<svg class="tarot-svg" viewBox="0 0 140 140" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + '</svg>';
+  }
+
+  function tarotCardFaceHtml(cardIdx, rev) {
+    var c = TD.CARDS[cardIdx];
+    var el = ELEMENTS[c.element];
+    return '<div class="tarot-face' + (rev ? ' is-rev' : '') + '" style="--el:' + el.color + ';--el-soft:' + el.soft + '">' +
+      '<div class="tf-top"><span class="tf-num">' + c.roman + '</span><span class="tf-or">' + (rev ? '역방향' : '정방향') + '</span></div>' +
+      '<div class="tf-sym' + (rev ? ' is-rev' : '') + '">' + tarotSymbolSvg(cardIdx) + '</div>' +
+      '<div class="tf-name">' + esc(c.name) + '<small>' + esc(c.en) + '</small></div></div>';
+  }
+
+  function tarotBoardFor(topic, nonce) {
+    var seed = hashStr('tarot|' + dateKeyToday() + '|' + topic + '|' + nonce);
+    var rng = makeRng(seed);
+    var deck = [];
+    for (var i = 0; i < TD.CARDS.length; i++) deck.push(i);
+    for (var j = deck.length - 1; j > 0; j--) {
+      var k = Math.floor(rng() * (j + 1));
+      var t = deck[j]; deck[j] = deck[k]; deck[k] = t;
+    }
+    var board = [];
+    for (var n = 0; n < 5; n++) board.push({ card: deck[n], rev: rng() < 0.36 });
+    return board;
+  }
+
+  function syncTarotTopicUI() {
+    var t = state.tarot.topic;
+    $$('#tarot-topics .topic-btn').forEach(function (b) {
+      var on = b.getAttribute('data-topic') === t;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var tp = TD.TOPICS[t] || TD.TOPICS.all;
+    var g = $('#tarot-guide');
+    if (g) g.textContent = tp.emoji + ' ' + tp.name + ' — ' + tp.hint;
+  }
+
+  function resetTarotView() {
+    state.tarot.picked = null;
+    state.tarot.result = null;
+    var setup = $('#tarot-setup');
+    var bw = $('#tarot-board-wrap');
+    var res = $('#tarot-result');
+    if (setup) setup.hidden = false;
+    if (bw) bw.hidden = true;
+    if (res) { res.hidden = true; res.innerHTML = ''; }
+    try { if (state.tab === 'tarot') history.replaceState(null, '', location.pathname + '?tab=tarot'); } catch (e) {}
+    syncTarotTopicUI();
+  }
+
+  function showTarotBoard() {
+    state.tarot.picked = null;
+    state.tarot.result = null;
+    var board = tarotBoardFor(state.tarot.topic, state.tarot.nonce);
+    state.tarot.board = board;
+    var host = $('#tarot-board');
+    host.innerHTML = board.map(function (b, i) {
+      return '<button type="button" class="tcard" data-pos="' + i + '" aria-label="뒤집힌 타로 카드 ' + (i + 1) + '">' +
+        '<span class="tcard-inner">' +
+        '<span class="tcard-face tcard-back"><span class="tb-star" aria-hidden="true">✦</span><span class="tb-moon" aria-hidden="true">☾</span></span>' +
+        '<span class="tcard-face tcard-front">' + tarotCardFaceHtml(b.card, b.rev) + '</span>' +
+        '</span></button>';
+    }).join('');
+    host.classList.remove('is-picked');
+    $$('#tarot-board .tcard').forEach(function (btn, i) { btn.style.animationDelay = (i * 70) + 'ms'; });
+    $('#tarot-setup').hidden = true;
+    $('#tarot-result').hidden = true;
+    $('#tarot-result').innerHTML = '';
+    $('#tarot-board-wrap').hidden = false;
+    var tp = TD.TOPICS[state.tarot.topic] || TD.TOPICS.all;
+    $('#tarot-pick-hint').textContent = '마음이 가는 카드 한 장을 탭하세요 · ' + tp.emoji + ' ' + tp.name;
+    try {
+      var q = new URLSearchParams();
+      q.set('tab', 'tarot');
+      history.replaceState(null, '', location.pathname + '?' + q.toString());
+    } catch (e) {}
+  }
+
+  function onTarotBoardClick(ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.tcard') : null;
+    if (!btn || state.tarot.picked !== null) return;
+    var pos = Number(btn.getAttribute('data-pos'));
+    var b = state.tarot.board && state.tarot.board[pos];
+    if (!b) return;
+    state.tarot.picked = pos;
+    btn.classList.add('is-flipped');
+    $('#tarot-board').classList.add('is-picked');
+    var tp = TD.TOPICS[state.tarot.topic] || TD.TOPICS.all;
+    $('#tarot-pick-hint').textContent = tp.emoji + ' ' + tp.name + ' 카드를 뒤집었어요!';
+    var cardIdx = b.card, rev = b.rev, topic = state.tarot.topic;
+    setTimeout(function () { showTarotResult(cardIdx, rev, topic, 'tap'); }, 680);
+  }
+
+  function tarotShareUrl() {
+    var r = state.tarot.result;
+    if (!r) return baseUrl() + '?tab=tarot';
+    var q = new URLSearchParams();
+    q.set('tab', 'tarot');
+    q.set('card', String(r.card));
+    q.set('or', r.rev ? 'r' : 'u');
+    q.set('topic', r.topic);
+    return baseUrl() + '?' + q.toString();
+  }
+  function tarotShareText() {
+    var r = state.tarot.result; if (!r) return '';
+    var c = TD.CARDS[r.card]; var R = r.rev ? c.rev : c.up;
+    var tp = TD.TOPICS[r.topic] || TD.TOPICS.all;
+    return '오늘의 타로 · ' + tp.name + ' — ' + c.name + '(' + (r.rev ? '역방향' : '정방향') + ') · ' + R.kw.join(', ') + ' · ' + R.read;
+  }
+
+  function showTarotResult(cardIdx, rev, topic, source) {
+    if (!(cardIdx >= 0 && cardIdx < TD.CARDS.length)) cardIdx = 0;
+    if (!TD.TOPICS[topic]) topic = 'all';
+    rev = !!rev;
+    var c = TD.CARDS[cardIdx];
+    var R = rev ? c.rev : c.up;
+    var tp = TD.TOPICS[topic];
+    var el = ELEMENTS[c.element];
+    var items = itemsFor(c.element);
+    var otherEls = EL_ORDER.filter(function (k) { return k !== c.element; });
+    state.tarot.result = { card: cardIdx, rev: rev, topic: topic };
+    state.tarot.picked = 0;
+    $('#tarot-setup').hidden = true;
+    $('#tarot-board-wrap').hidden = true;
+    var host = $('#tarot-result');
+    host.hidden = false;
+
+    var focusKey = (topic === 'love' || topic === 'money' || topic === 'work') ? topic : null;
+    var areaDefs = [
+      { key: 'love', name: '💗 연애운', text: R.love },
+      { key: 'money', name: '💰 금전운', text: R.money },
+      { key: 'work', name: '💼 일·학업운', text: R.work }
+    ];
+    var areasHtml = areaDefs.map(function (a) {
+      var focus = focusKey === a.key;
+      return '<div class="area-card' + (focus ? ' is-focus' : '') + '"><div class="area-top"><span class="area-name">' + a.name + '</span>' +
+        (focus ? '<span class="area-focus">선택한 주제</span>' : '') + '</div><p>' + esc(a.text) + '</p></div>';
+    }).join('');
+
+    var html = '' +
+      '<div class="tarot-hero">' +
+      '<p class="tarot-kicker">오늘의 타로 · ' + tp.emoji + ' ' + esc(tp.name) + '</p>' +
+      '<div class="tarot-hero-row">' +
+      '<div class="tarot-bigcard">' + tarotCardFaceHtml(cardIdx, rev) + '</div>' +
+      '<div class="tarot-hero-info">' +
+      '<h2 class="tarot-name">' + esc(c.name) + ' <small>' + (rev ? '역방향' : '정방향') + '</small></h2>' +
+      '<p class="tarot-en">' + c.roman + ' · ' + esc(c.en) + '</p>' +
+      '<div class="tkw-row">' + R.kw.map(function (k) { return '<span class="kw-chip">' + esc(k) + '</span>'; }).join('') + '</div>' +
+      '<p class="tarot-read">' + esc(R.read) + '</p>' +
+      '</div></div></div>' +
+
+      '<section class="card sec" aria-label="오늘의 해석">' +
+      '<div class="sec-head"><span class="sec-num">1</span><h3 class="sec-title">' + (topic === 'today' ? '오늘의 총운' : '오늘의 해석 · 포인트') + '</h3></div>' +
+      '<p class="tarot-topic-line">' + tp.emoji + ' <b>' + esc(tp.name) + '</b> — ' + esc(tp.line) + '</p>' +
+      '<div class="areas">' + areasHtml + '</div></section>' +
+
+      '<section class="card sec" aria-label="오늘 피해야 할 것">' +
+      '<div class="sec-head"><span class="sec-num">2</span><h3 class="sec-title">오늘 피해야 할 것</h3></div>' +
+      '<div class="avoid-box"><span class="avoid-icon" aria-hidden="true">⚠️</span><p>' + esc(R.avoid) + '</p></div></section>' +
+
+      '<section class="card sec" aria-label="어울리는 오행 개운템">' +
+      '<div class="sec-head"><span class="sec-num">3</span><h3 class="sec-title">' + el.icon + ' ' + el.name + '(' + el.hanja + ') 기운 개운템</h3></div>' +
+      '<p class="items-note">이 카드에는 <b>' + el.name + '(' + el.hanja + ')</b> 기운이 어울려요. ' + esc(el.itemWhy) + ' 오늘은 ' + esc(el.luckColor) + ' 소품도 잘 맞아요.</p>' +
+      '<div class="items-list">' + items.map(itemCardHtml).join('') + '</div>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#8f2718;min-height:44px;display:flex;align-items:center">다른 기운 아이템도 함께 보기 (' + otherEls.length + '가지 기운)</summary>' +
+      '<div class="items-list" style="margin-top:10px">' + otherEls.map(function (k) { return itemsFor(k).map(itemCardHtml).join(''); }).join('') + '</div></details>' +
+      '<div class="disclosure-box">' + FD.DISCLOSURE + '<br>가격·리뷰 수는 2026.12.26 기준이며 실제 가격은 변동될 수 있습니다.</div></section>' +
+
+      '<section class="card sec" aria-label="결과 공유">' +
+      '<div class="sec-head"><span class="sec-num">4</span><h3 class="sec-title">결과 공유 · 다시 뽑기</h3></div>' +
+      '<div class="share-col">' +
+      '<button type="button" class="btn btn-primary" id="tarot-share">🔗 이 타로 결과 공유하기</button>' +
+      '<button type="button" class="btn btn-ghost" id="tarot-copy">📋 링크 복사</button>' +
+      '<button type="button" class="btn btn-ghost" id="tarot-again">🔄 다른 카드 뽑기</button>' +
+      '<button type="button" class="btn btn-ghost" id="tarot-topic-change">🎯 주제 바꾸기</button>' +
+      '</div>' +
+      '<div class="url-box" id="tarot-url-box">' + esc(tarotShareUrl()) + '</div></section>' +
+
+      '<p class="hint" style="margin-top:16px;color:#a99680">타로는 재미와 참고용이에요. 오늘의 선택은 언제나 내 몫! 🃏</p>';
+
+    host.innerHTML = html;
+    try { history.replaceState(null, '', tarotShareUrl()); } catch (e) {}
+    gaEvent('tarot_result', {
+      card_id: c.id,
+      card_name: c.name,
+      card_roman: c.roman,
+      orientation: rev ? 'reversed' : 'upright',
+      topic: topic,
+      element: el.name,
+      source: source || 'tap'
+    });
+    $('#tarot-share').addEventListener('click', function () { shareResult(tarotShareText(), tarotShareUrl()); });
+    $('#tarot-copy').addEventListener('click', function () { copyText(tarotShareUrl()); toast('타로 결과 링크를 복사했어요!'); });
+    $('#tarot-again').addEventListener('click', function () {
+      state.tarot.nonce++;
+      showTarotBoard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    $('#tarot-topic-change').addEventListener('click', function () { resetTarotView(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    setTimeout(function () {
+      var t = $('#tarot-result');
+      if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
+  function applyTarotFromUrl(params) {
+    var card = Number(params.get('card'));
+    if (!(card >= 0 && card < TD.CARDS.length) || params.get('card') === null) return false;
+    var rev = params.get('or') === 'r';
+    var topic = TD.TOPICS[params.get('topic')] ? params.get('topic') : 'all';
+    state.tarot.topic = topic;
+    syncTarotTopicUI();
+    showTarotResult(card, rev, topic, 'shared_link');
+    return true;
+  }
+
+  /* =========================================================
+     💞 사주 궁합
+     ========================================================= */
+  var YUKHAP_PAIRS = [[0, 1], [2, 11], [3, 10], [4, 9], [5, 8], [6, 7]];
+  var SAMHAP_GROUPS = [[0, 4, 8], [2, 6, 10], [11, 3, 7], [5, 9, 1]];
+  var WONJIN_PAIRS = [[0, 7], [1, 6], [2, 9], [3, 8], [4, 11], [5, 10]];
+
+  function pairIn(pairs, a, b) {
+    for (var i = 0; i < pairs.length; i++) {
+      if ((pairs[i][0] === a && pairs[i][1] === b) || (pairs[i][0] === b && pairs[i][1] === a)) return true;
+    }
+    return false;
+  }
+  function inSamhap(a, b) {
+    if (a === b) return false;
+    for (var i = 0; i < SAMHAP_GROUPS.length; i++) {
+      if (SAMHAP_GROUPS[i].indexOf(a) >= 0 && SAMHAP_GROUPS[i].indexOf(b) >= 0) return true;
+    }
+    return false;
+  }
+  function zodiacRelation(a, b) {
+    if (a === b) return CMD.ZODIAC.same;
+    if (pairIn(YUKHAP_PAIRS, a, b)) return CMD.ZODIAC.yukhap;
+    if (inSamhap(a, b)) return CMD.ZODIAC.samhap;
+    if (((b - a + 12) % 12) === 6) return CMD.ZODIAC.chung;
+    if (pairIn(WONJIN_PAIRS, a, b)) return CMD.ZODIAC.wonjin;
+    return CMD.ZODIAC.neutral;
+  }
+  function dayganRelation(sa, sb) {
+    if (sa === sb) return CMD.DAYGAN.sameStem;
+    var ea = STEMS[sa].el, eb = STEMS[sb].el;
+    if (ea === eb) return CMD.DAYGAN.sameEl;
+    if (GEN[ea] === eb || GEN[eb] === ea) return CMD.DAYGAN.saeng;
+    return CMD.DAYGAN.geuk;
+  }
+  function compatGrade(rel, score) {
+    var list = CMD.GRADES[rel] || CMD.GRADES.lover;
+    for (var i = 0; i < list.length; i++) if (score >= list[i][0]) return list[i][1];
+    return list[list.length - 1][1];
+  }
+
+  function computeCompat(ina, inb, rel) {
+    var A = computeSajuLite(ina);
+    var B = computeSajuLite(inb);
+    var zr = zodiacRelation(A.yp.branch, B.yp.branch);
+    var dg = dayganRelation(A.dp.stem, B.dp.stem);
+    function fillList(from, to) {
+      return from.deficient.filter(function (k) { return to.weighted[k] >= 2; });
+    }
+    var aFilledByB = fillList(A, B);
+    var bFilledByA = fillList(B, A);
+    var chem = Math.min(12, (aFilledByB.length + bFilledByA.length) * 4);
+    var seedKey = [ina.year, ina.month, ina.day, ina.isLunar ? (ina.leap ? 'L2' : 'L') : 'S', inb.year, inb.month, inb.day, inb.isLunar ? (inb.leap ? 'L2' : 'L') : 'S', rel].join('-');
+    var rng = makeRng(hashStr(seedKey));
+    var score = Math.round(clamp(68 + zr.delta + dg.delta + chem + (rng() * 6 - 3), 50, 99));
+    var grade = compatGrade(rel, score);
+    var band = score >= 82 ? 'high' : score >= 68 ? 'mid' : 'low';
+    var nameA = (ina.name || '').trim();
+    var nameB = (inb.name || '').trim();
+    var whoA = nameA || '나';
+    var whoB = nameB || '상대';
+    var advice = pick(CMD.ADVICE[rel][band], rng);
+    var summary = (CMD.SUMMARY[rel] || CMD.SUMMARY.lover)[band];
+    var needEls = [A.yongsin];
+    if (needEls.indexOf(B.yongsin) < 0) needEls.push(B.yongsin);
+    return {
+      ina: ina, inb: inb, A: A, B: B, rel: rel, zr: zr, dg: dg,
+      aFilledByB: aFilledByB, bFilledByA: bFilledByA, chem: chem,
+      score: score, grade: grade, band: band, whoA: whoA, whoB: whoB,
+      advice: advice, summary: summary, needEls: needEls
+    };
+  }
+
+  function compatYearLine(p, who) {
+    var yEls = [STEMS[FD.YEAR_2027.stem].el, BRANCHES[FD.YEAR_2027.branch].el]; // 정(화) · 미(토)
+    var lacks = p.deficient.map(function (k) { return ELEMENTS[k].name; }).join('·');
+    var fills = [];
+    yEls.forEach(function (el) {
+      if ((p.deficient.indexOf(el) >= 0 || GEN[el] === p.yongsin) && fills.indexOf(ELEMENTS[el].name) < 0) fills.push(ELEMENTS[el].name);
+    });
+    if (fills.length) return who + '에게 2027년은 ' + fills.join('·') + ' 기운이 들어와 부족한 ' + lacks + ' 기운을 채워 주는 해예요.';
+    return who + '에게 2027년은 부족한 ' + lacks + ' 기운을 의식적으로 채워 주면 좋은 해예요. ' + ELEMENTS[p.yongsin].luckColor + ' 소품이 도움이 됩니다.';
+  }
+
+  function compatShareUrl() {
+    var r = state.compat.result;
+    if (!r) return baseUrl() + '?tab=compat';
+    var a = r.ina, b = r.inb;
+    var q = new URLSearchParams();
+    q.set('tab', 'compat');
+    q.set('a', '' + a.year + pad2(a.month) + pad2(a.day));
+    q.set('ac', a.isLunar ? 'l' : 's');
+    if (a.isLunar && a.leap) q.set('al', '1');
+    q.set('b', '' + b.year + pad2(b.month) + pad2(b.day));
+    q.set('bc', b.isLunar ? 'l' : 's');
+    if (b.isLunar && b.leap) q.set('bl', '1');
+    q.set('r', r.rel);
+    if ((a.name || '').trim()) q.set('an', a.name.trim());
+    if ((b.name || '').trim()) q.set('bn', b.name.trim());
+    return baseUrl() + '?' + q.toString();
+  }
+  function compatShareText() {
+    var r = state.compat.result; if (!r) return '';
+    var relObj = CMD.RELATIONS[r.rel] || CMD.RELATIONS.lover;
+    return r.whoA + ' × ' + r.whoB + ' ' + relObj.name + ' 사주 궁합 — ' + r.score + '점 (' + r.grade + ') · 띠 ' + r.zr.name + ' · 일간 ' + r.dg.name;
+  }
+
+  function showCompatResult(res, source) {
+    state.compat.result = res;
+    var A = res.A, B = res.B;
+    var relObj = CMD.RELATIONS[res.rel] || CMD.RELATIONS.lover;
+    var aAnimal = BRANCHES[A.yp.branch].animal, bAnimal = BRANCHES[B.yp.branch].animal;
+    $('#compat-hero').hidden = true;
+    $('#compat-form').hidden = true;
+    var host = $('#compat-result');
+    host.hidden = false;
+
+    function fmtBirth(p, inp) {
+      return (inp.isLunar ? '음력 ' + inp.year + '.' + inp.month + '.' + inp.day + (inp.leap ? ' (윤달)' : '') + ' → 양력 ' + p.solar.year + '.' + p.solar.month + '.' + p.solar.day : '양력 ' + p.solar.year + '.' + p.solar.month + '.' + p.solar.day);
+    }
+
+    var ringLen = (2 * Math.PI * 47).toFixed(1);
+    var ringOff = (2 * Math.PI * 47 * (1 - res.score / 100)).toFixed(1);
+
+    var elBars = EL_ORDER.map(function (k) {
+      var e = ELEMENTS[k];
+      function line(p, who) {
+        var lack = p.deficient.indexOf(k) >= 0;
+        return '<div class="cmp-bar-line' + (lack ? ' is-lack' : '') + '"><span class="cmp-who">' + esc(who) + '</span>' +
+          '<div class="el-track"><div class="el-fill" style="width:' + clamp(Math.round(p.pct[k] * 1.35), 6, 100) + '%;background:' + e.color + '"></div></div>' +
+          '<span class="cmp-pct">' + p.pct[k] + '%' + (lack ? '<em>부족</em>' : '') + '</span></div>';
+      }
+      return '<div class="cmp-el-row"><div class="cmp-el-name" style="color:' + e.color + '">' + e.name + '<small>' + e.hanja + '</small></div>' +
+        '<div class="cmp-bars">' + line(A, res.whoA) + line(B, res.whoB) + '</div></div>';
+    }).join('');
+
+    function elNames(keys) { return keys.map(function (k) { return ELEMENTS[k].name + '(' + ELEMENTS[k].hanja + ')'; }).join('·'); }
+    var fillLines = [];
+    if (res.aFilledByB.length) fillLines.push('<b>' + esc(res.whoB) + '</b>의 ' + elNames(res.aFilledByB) + ' 기운이 <b>' + esc(res.whoA) + '</b>에게 부족한 ' + elNames(A.deficient) + ' 기운을 채워 줘요.');
+    if (res.bFilledByA.length) fillLines.push('<b>' + esc(res.whoA) + '</b>의 ' + elNames(res.bFilledByA) + ' 기운이 <b>' + esc(res.whoB) + '</b>에게 부족한 ' + elNames(B.deficient) + ' 기운을 채워 줘요.');
+    if (!fillLines.length) fillLines.push('두 사람 모두 서로의 부족한 오행을 채워 줄 만큼의 여유는 크지 않아요. 같은 색·소재의 개운템을 함께 두면 부족한 기운을 보완할 수 있어요.');
+
+    var adviceList = CMD.ADVICE[res.rel] && CMD.ADVICE[res.rel][res.band] ? CMD.ADVICE[res.rel][res.band] : [];
+    var adviceRest = adviceList.filter(function (line) { return line !== res.advice; });
+    var adviceBullets = adviceRest.map(function (line) { return '<li>' + esc(line) + '</li>'; }).join('');
+
+    var primaryItems = [];
+    res.needEls.forEach(function (k) { primaryItems = primaryItems.concat(itemsFor(k).slice(0, 2)); });
+    var otherEls = EL_ORDER.filter(function (k) { return res.needEls.indexOf(k) < 0; });
+
+    var html = '' +
+      '<div class="res-hero compat-hero">' +
+      '<div class="res-top"><div><p class="res-name">' + esc(res.whoA) + ' 💞 ' + esc(res.whoB) + '의 사주 궁합</p>' +
+      '<p class="res-meta">' + relObj.emoji + ' ' + relObj.name + ' · ' + esc(A.dm.title) + ' × ' + esc(B.dm.title) + ' · ' + aAnimal + '띠 × ' + bAnimal + '띠</p></div>' +
+      '<div class="res-year-badge"><b>2027</b><span>정미년</span></div></div>' +
+      '<div class="res-score-row">' +
+      '<div class="score-ring compat-ring"><svg viewBox="0 0 112 112" aria-hidden="true"><defs><linearGradient id="cRingGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2cd7c"/><stop offset="1" stop-color="#e0552f"/></linearGradient></defs>' +
+      '<circle class="ring-bg" cx="56" cy="56" r="47"/>' +
+      '<circle class="ring-fg" cx="56" cy="56" r="47" stroke-dasharray="' + ringLen + '" stroke-dashoffset="' + ringOff + '"/></svg>' +
+      '<div class="score-ring-num"><b>' + res.score + '</b><small>궁합 점수</small></div></div>' +
+      '<div class="res-score-text"><span class="res-grade">' + esc(res.grade) + '</span>' +
+      '<p class="res-oneline">' + esc(res.summary) + '</p></div></div>' +
+      '<div class="res-kws"><span class="kw-chip">💞 ' + esc(res.zr.name) + '</span><span class="kw-chip">☯ ' + esc(res.dg.name.split(' · ')[0]) + '</span><span class="kw-chip">' + relObj.emoji + ' ' + esc(relObj.name) + '</span></div>' +
+      '</div>' +
+
+      /* 1. 띠 궁합 */
+      '<section class="card sec" aria-label="띠 궁합">' +
+      '<div class="sec-head"><span class="sec-num">1</span><h3 class="sec-title">띠 궁합 — ' + esc(res.zr.name) + '</h3></div>' +
+      '<div class="zodiac-row">' +
+      '<div class="zodiac-card"><span class="zodiac-animal">' + aAnimal + '</span><b>' + esc(res.whoA) + '</b><small>' + BRANCHES[A.yp.branch].ch + '년생 · ' + aAnimal + '띠</small><em>' + fmtBirth(A, res.ina) + '</em></div>' +
+      '<div class="zodiac-vs" aria-hidden="true">×</div>' +
+      '<div class="zodiac-card"><span class="zodiac-animal">' + bAnimal + '</span><b>' + esc(res.whoB) + '</b><small>' + BRANCHES[B.yp.branch].ch + '년생 · ' + bAnimal + '띠</small><em>' + fmtBirth(B, res.inb) + '</em></div>' +
+      '</div>' +
+      '<div class="lack-box"><h4>' + esc(res.zr.name) + '</h4><p>' + esc(res.zr.line) + '</p></div></section>' +
+
+      /* 2. 일간·오행 케미 */
+      '<section class="card sec" aria-label="일간과 오행 케미">' +
+      '<div class="sec-head"><span class="sec-num">2</span><h3 class="sec-title">일간 · 오행 케미</h3></div>' +
+      '<div class="zodiac-row">' +
+      '<div class="zodiac-card"><span class="dm-badge">' + esc(A.dm.hanja) + '</span><b>' + esc(res.whoA) + ' · ' + esc(A.dm.title) + '</b><small>' + esc(A.dm.symbol) + '</small></div>' +
+      '<div class="zodiac-vs" aria-hidden="true">×</div>' +
+      '<div class="zodiac-card"><span class="dm-badge">' + esc(B.dm.hanja) + '</span><b>' + esc(res.whoB) + ' · ' + esc(B.dm.title) + '</b><small>' + esc(B.dm.symbol) + '</small></div>' +
+      '</div>' +
+      '<p class="dm-line"><b>' + esc(res.dg.name) + '</b> — ' + esc(res.dg.line) + '</p>' +
+      '<div class="el-bars" style="margin-top:12px">' + elBars + '</div>' +
+      '<div class="lack-box"><h4>서로 채워 주는 부족 오행</h4><p>' + fillLines.join(' ') + '</p>' +
+      '<p class="lack-tip">💡 ' + esc(res.whoA) + ' 부족: ' + elNames(A.deficient) + ' · ' + esc(res.whoB) + ' 부족: ' + elNames(B.deficient) + '</p></div></section>' +
+
+      /* 3. 2027 관계 조언 */
+      '<section class="card sec" aria-label="2027 정미년 관계 조언">' +
+      '<div class="sec-head"><span class="sec-num">3</span><h3 class="sec-title">2027 정미년 두 사람의 관계 조언</h3></div>' +
+      '<p class="items-note">2027 정미년(丁未)은 정(丁)화와 미(未)토의 기운이 흐르는 해예요.</p>' +
+      '<p class="compat-lead">💡 ' + esc(res.advice) + '</p>' +
+      '<ul class="compat-advice">' + adviceBullets + '</ul>' +
+      '<div class="year-line-box"><p>🔥 ' + compatYearLine(A, esc(res.whoA)) + '</p><p>🏔 ' + compatYearLine(B, esc(res.whoB)) + '</p></div>' +
+      '<p class="lack-tip" style="margin-top:8px">💡 ' + esc(CMD.TIPS[res.rel] || '') + '</p></section>' +
+
+      /* 4. 개운템 */
+      '<section class="card sec" aria-label="커플·우정 개운템">' +
+      '<div class="sec-head"><span class="sec-num">4</span><h3 class="sec-title">부족한 오행을 채우는 ' + relObj.name + ' 개운템</h3></div>' +
+      '<p class="items-note">' + res.needEls.map(function (k) { return ELEMENTS[k].icon + ' <b>' + ELEMENTS[k].name + '(' + ELEMENTS[k].hanja + ')</b> ' + esc(ELEMENTS[k].itemWhy); }).join(' ') + ' 둘 중 부족한 기운을 중심으로 골랐어요.</p>' +
+      '<div class="items-list">' + primaryItems.map(itemCardHtml).join('') + '</div>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#8f2718;min-height:44px;display:flex;align-items:center">다른 기운 아이템도 함께 보기 (' + otherEls.length + '가지 기운)</summary>' +
+      '<div class="items-list" style="margin-top:10px">' + otherEls.map(function (k) { return itemsFor(k).map(itemCardHtml).join(''); }).join('') + '</div></details>' +
+      '<div class="disclosure-box">' + FD.DISCLOSURE + '<br>가격·리뷰 수는 2026.12.26 기준이며 실제 가격은 변동될 수 있습니다.</div></section>' +
+
+      /* 5. 공유 */
+      '<section class="card sec" aria-label="결과 공유">' +
+      '<div class="sec-head"><span class="sec-num">5</span><h3 class="sec-title">결과 공유 · 다시 보기</h3></div>' +
+      '<div class="share-col">' +
+      '<button type="button" class="btn btn-primary" id="compat-share">🔗 우리 궁합 결과 공유하기</button>' +
+      '<button type="button" class="btn btn-ghost" id="compat-copy">📋 링크 복사</button>' +
+      '<button type="button" class="btn btn-ghost" id="compat-reset">🔄 다른 사람과 다시 보기</button>' +
+      '</div>' +
+      '<div class="url-box" id="compat-url-box">' + esc(compatShareUrl()) + '</div></section>' +
+
+      '<p class="hint" style="margin-top:16px;color:#a99680">사주 궁합은 재미와 참고용이에요. 가장 좋은 궁합은 서로의 노력으로 만들어 가는 거예요! 💞</p>';
+
+    host.innerHTML = html;
+    try { history.replaceState(null, '', compatShareUrl()); } catch (e) {}
+    gaEvent('compat_result', {
+      score: res.score,
+      grade: res.grade,
+      relationship: res.rel,
+      zodiac_relation: res.zr.key,
+      daygan_relation: res.dg.key,
+      score_band: res.band,
+      source: source || 'form'
+    });
+    $('#compat-share').addEventListener('click', function () { shareResult(compatShareText(), compatShareUrl()); });
+    $('#compat-copy').addEventListener('click', function () { copyText(compatShareUrl()); toast('궁합 결과 링크를 복사했어요!'); });
+    $('#compat-reset').addEventListener('click', function () { resetCompatView(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    setTimeout(function () {
+      var t = $('#compat-result');
+      if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
+  function resetCompatView() {
+    state.compat.result = null;
+    var hero = $('#compat-hero');
+    var form = $('#compat-form');
+    var res = $('#compat-result');
+    if (hero) hero.hidden = false;
+    if (form) form.hidden = false;
+    if (res) { res.hidden = true; res.innerHTML = ''; }
+    var e = $('#compat-err');
+    if (e) { e.hidden = true; e.textContent = ''; }
+  }
+
+  function showCompatError(msg) {
+    var el = $('#compat-err');
+    if (!el) return;
+    if (!msg) { el.hidden = true; el.textContent = ''; return; }
+    el.hidden = false; el.textContent = msg;
+  }
+
+  /* 궁합 폼 상태 */
+  var compatForm = { rel: 'lover', a: { cal: 's', leap: false }, b: { cal: 's', leap: false } };
+  var compatPickers = {};
+
+  function initBirthPicker(prefix, st, defYear, defMonth, defDay) {
+    var ySel = $('#' + prefix + '-year'), mSel = $('#' + prefix + '-month'), dSel = $('#' + prefix + '-day');
+    fillSelect(ySel, 1930, 2026, function (y) { return y + '년'; });
+    ySel.value = String(defYear);
+    fillSelect(mSel, 1, 12, function (m) { return m + '월'; });
+    fillSelect(dSel, 1, 31, function (d) { return d + '일'; });
+    function repop() {
+      var cur = dSel.value;
+      var y = Number(ySel.value) || 1995, m = Number(mSel.value) || 1;
+      var maxD = st.cal === 'l' ? 30 : daysInSolarMonth(y, m);
+      dSel.innerHTML = '';
+      for (var d = 1; d <= maxD; d++) {
+        var o = document.createElement('option'); o.value = String(d); o.textContent = d + '일'; dSel.appendChild(o);
+      }
+      if (cur && Number(cur) <= maxD) dSel.value = cur;
+    }
+    repop();
+    ySel.addEventListener('change', repop);
+    mSel.addEventListener('change', repop);
+    $$('#' + prefix + '-cal-seg .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        st.cal = b.getAttribute('data-cal');
+        $$('#' + prefix + '-cal-seg .seg-btn').forEach(function (x) {
+          var on = x === b; x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        $('#' + prefix + '-leap-wrap').hidden = st.cal !== 'l';
+        if (st.cal !== 'l') { $('#' + prefix + '-leap').checked = false; st.leap = false; }
+        repop();
+      });
+    });
+    $('#' + prefix + '-leap').addEventListener('change', function () { st.leap = this.checked; });
+    return {
+      repop: repop,
+      setDate: function (y, m, d) {
+        ySel.value = String(y); mSel.value = String(m); repop();
+        if (dSynOk(d, maxDaysNow())) dSel.value = String(d);
+        function maxDaysNow() { return st.cal === 'l' ? 30 : daysInSolarMonth(y, m); }
+        function dSynOk(day, mx) { return day >= 1 && day <= mx; }
+      },
+      setCal: function (cal, leap) {
+        st.cal = cal === 'l' ? 'l' : 's';
+        st.leap = st.cal === 'l' && !!leap;
+        $$('#' + prefix + '-cal-seg .seg-btn').forEach(function (x) {
+          var on = x.getAttribute('data-cal') === st.cal;
+          x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        $('#' + prefix + '-leap-wrap').hidden = st.cal !== 'l';
+        $('#' + prefix + '-leap').checked = st.leap;
+      }
+    };
+  }
+
+  function initCompatForm() {
+    compatPickers.a = initBirthPicker('ca', compatForm.a, 1995, 1, 1);
+    compatPickers.a.setDate(1995, 5, 15);
+    compatPickers.b = initBirthPicker('cb', compatForm.b, 1996, 1, 1);
+    compatPickers.b.setDate(1996, 3, 21);
+
+    $$('#compat-rel-seg .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        compatForm.rel = b.getAttribute('data-rel');
+        $$('#compat-rel-seg .seg-btn').forEach(function (x) {
+          var on = x === b; x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+      });
+    });
+    $('#compat-form').addEventListener('submit', function (ev) { ev.preventDefault(); submitCompat(); });
+  }
+
+  function readCompatPerson(prefix, st) {
+    return {
+      name: ($('#' + prefix + '-name').value || '').trim(),
+      year: Number($('#' + prefix + '-year').value),
+      month: Number($('#' + prefix + '-month').value),
+      day: Number($('#' + prefix + '-day').value),
+      isLunar: st.cal === 'l',
+      leap: st.cal === 'l' && $('#' + prefix + '-leap').checked
+    };
+  }
+
+  function submitCompat() {
+    showCompatError('');
+    var a = readCompatPerson('ca', compatForm.a);
+    var b = readCompatPerson('cb', compatForm.b);
+    var res;
+    try {
+      res = computeCompat(a, b, compatForm.rel);
+    } catch (err) {
+      if (err && err.code === 'INVALID_LUNAR') showCompatError('음력으로는 그 날짜가 없는 생일이 있어요. 월의 일수나 윤달 여부를 확인해 주세요.');
+      else if (err && err.code === 'INVALID_SOLAR') showCompatError('양력 생일 날짜를 다시 확인해 주세요.');
+      else showCompatError('계산 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.');
+      return;
+    }
+    showCompatResult(res, 'form');
+    toast('두 사람의 사주 궁합을 봤어요 💞');
+  }
+
+  function setRelUI(rel) {
+    compatForm.rel = CMD.RELATIONS[rel] ? rel : 'lover';
+    $$('#compat-rel-seg .seg-btn').forEach(function (x) {
+      var on = x.getAttribute('data-rel') === compatForm.rel;
+      x.classList.toggle('is-active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  function applyCompatFromUrl(params) {
+    var sa = params.get('a'), sb = params.get('b');
+    if (!sa || !sb || !/^\d{8}$/.test(sa) || !/^\d{8}$/.test(sb)) return false;
+    function parse(s, cal, leap, name) {
+      return {
+        name: name || '', year: Number(s.slice(0, 4)), month: Number(s.slice(4, 6)), day: Number(s.slice(6, 8)),
+        isLunar: cal === 'l', leap: cal === 'l' && leap === '1'
+      };
+    }
+    var a = parse(sa, params.get('ac') === 'l' ? 'l' : 's', params.get('al'), params.get('an') || '');
+    var b = parse(sb, params.get('bc') === 'l' ? 'l' : 's', params.get('bl'), params.get('bn') || '');
+    var rel = CMD.RELATIONS[params.get('r')] ? params.get('r') : 'lover';
+    /* 폼에도 반영 */
+    $('#ca-name').value = a.name; $('#cb-name').value = b.name;
+    compatPickers.a.setCal(a.isLunar ? 'l' : 's', a.leap); compatPickers.a.setDate(a.year, a.month, a.day);
+    compatPickers.b.setCal(b.isLunar ? 'l' : 's', b.leap); compatPickers.b.setDate(b.year, b.month, b.day);
+    setRelUI(rel);
+    try {
+      var res = computeCompat(a, b, rel);
+      showCompatResult(res, 'shared_link');
+      return true;
+    } catch (e) {
+      resetCompatView();
+      showCompatError('공유된 링크의 생년월일을 다시 확인해 주세요.');
+      return true;
+    }
+  }
+
+  /* =========================================================
+     🥠 포춘쿠키
+     ========================================================= */
+  function cookieSeedFor(nonce) {
+    return hashStr('cookie|' + dateKeyToday() + '|' + nonce);
+  }
+  function cookieResultFromSeed(seed) {
+    var rng = makeRng(seed);
+    var fi = Math.floor(rng() * CD.FORTUNES.length) % CD.FORTUNES.length;
+    var nums = [];
+    var guard = 0;
+    while (nums.length < 6 && guard < 200) {
+      guard++;
+      var n = 1 + Math.floor(rng() * 45);
+      if (nums.indexOf(n) < 0) nums.push(n);
+    }
+    nums.sort(function (a, b) { return a - b; });
+    var color = CD.COLORS[Math.floor(rng() * CD.COLORS.length) % CD.COLORS.length];
+    var dir = CD.DIRECTIONS[Math.floor(rng() * CD.DIRECTIONS.length) % CD.DIRECTIONS.length];
+    var time = CD.TIMES[Math.floor(rng() * CD.TIMES.length) % CD.TIMES.length];
+    var el = EL_ORDER[Math.floor(rng() * EL_ORDER.length) % EL_ORDER.length];
+    return { seed: seed, fortuneIdx: fi, fortune: CD.FORTUNES[fi], numbers: nums, color: color, dir: dir, time: time, element: el };
+  }
+
+  function resetCookieView() {
+    state.cookie.seed = null;
+    state.cookie.result = null;
+    var intro = $('#cookie-intro');
+    var res = $('#cookie-result');
+    var btn = $('#cookie-btn');
+    if (btn) btn.classList.remove('is-cracking');
+    if (intro) intro.hidden = false;
+    if (res) { res.hidden = true; res.innerHTML = ''; }
+  }
+
+  function cookieShareUrl() {
+    if (state.cookie.seed === null || state.cookie.seed === undefined) return baseUrl() + '?tab=cookie';
+    return baseUrl() + '?tab=cookie&s=' + state.cookie.seed;
+  }
+  function cookieShareText() {
+    var r = state.cookie.result; if (!r) return '';
+    return '🥠 오늘의 포춘쿠키 — "' + r.fortune + '" · 행운의 숫자 ' + r.numbers.join(', ') + ' · 행운의 색 ' + r.color + ' · 방향 ' + r.dir + ' · 시간 ' + r.time;
+  }
+
+  function openCookie(seed, source) {
+    if (state.cookie.cracking) return;
+    state.cookie.cracking = true;
+    var btn = $('#cookie-btn');
+    var cta = $('#cookie-open');
+    btn.classList.remove('is-cracking');
+    // reflow로 애니메이션 재시작
+    void btn.offsetWidth;
+    btn.classList.add('is-cracking');
+    if (cta) cta.disabled = true;
+    setTimeout(function () {
+      state.cookie.cracking = false;
+      if (cta) cta.disabled = false;
+      showCookieResult(seed, source);
+    }, 950);
+  }
+
+  function showCookieResult(seed, source) {
+    var r = cookieResultFromSeed(seed >>> 0);
+    state.cookie.seed = r.seed;
+    state.cookie.result = r;
+    var el = ELEMENTS[r.element];
+    var items = itemsFor(r.element);
+    var otherEls = EL_ORDER.filter(function (k) { return k !== r.element; });
+    $('#cookie-intro').hidden = true;
+    var host = $('#cookie-result');
+    host.hidden = false;
+    var html = '' +
+      '<div class="cookie-res-hero">' +
+      '<p class="cookie-kicker">🥠 오늘의 한 줄 예언</p>' +
+      '<p class="cookie-fortune">“' + esc(r.fortune) + '”</p>' +
+      '<p class="cookie-res-sub">황금 포춘쿠키가 당신께 건넨 한마디</p>' +
+      '</div>' +
+
+      '<section class="card sec" aria-label="오늘의 행운">' +
+      '<div class="sec-head"><span class="sec-num">1</span><h3 class="sec-title">오늘의 행운 번호 · 색 · 방향 · 시간</h3></div>' +
+      '<div class="lucky-nums" role="group" aria-label="오늘의 행운 번호 6개">' + r.numbers.map(function (n) { return '<span class="lucky-num">' + n + '</span>'; }).join('') + '</div>' +
+      '<div class="lucky-grid">' +
+      '<div class="lucky-item"><span>행운의 색</span><b>' + esc(r.color) + '</b></div>' +
+      '<div class="lucky-item"><span>행운의 방향</span><b>' + esc(r.dir) + '</b></div>' +
+      '<div class="lucky-item"><span>행운의 시간대</span><b>' + esc(r.time) + '</b></div>' +
+      '<div class="lucky-item"><span>오늘의 기운</span><b>' + el.name + '(' + el.hanja + ') ' + el.icon + '</b></div>' +
+      '</div></section>' +
+
+      '<section class="card sec" aria-label="오늘의 개운템">' +
+      '<div class="sec-head"><span class="sec-num">2</span><h3 class="sec-title">오늘의 개운템 — ' + el.icon + ' ' + el.name + '(' + el.hanja + ') 기운</h3></div>' +
+      '<p class="items-note">' + esc(el.itemWhy) + ' 오늘은 ' + esc(r.color) + ' 소품이나 ' + esc(el.luckColor) + ' 아이템이 잘 맞아요.</p>' +
+      '<div class="items-list">' + items.map(itemCardHtml).join('') + '</div>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#8f2718;min-height:44px;display:flex;align-items:center">다른 기운 아이템도 함께 보기 (' + otherEls.length + '가지 기운)</summary>' +
+      '<div class="items-list" style="margin-top:10px">' + otherEls.map(function (k) { return itemsFor(k).map(itemCardHtml).join(''); }).join('') + '</div></details>' +
+      '<div class="disclosure-box">' + FD.DISCLOSURE + '<br>가격·리뷰 수는 2026.12.26 기준이며 실제 가격은 변동될 수 있습니다.</div></section>' +
+
+      '<section class="card sec" aria-label="공유 · 다시 뽑기">' +
+      '<div class="sec-head"><span class="sec-num">3</span><h3 class="sec-title">결과 공유 · 다시 뽑기</h3></div>' +
+      '<div class="share-col">' +
+      '<button type="button" class="btn btn-primary" id="cookie-share">🔗 이 결과 공유하기</button>' +
+      '<button type="button" class="btn btn-ghost" id="cookie-copy">📋 링크 복사</button>' +
+      '<button type="button" class="btn btn-ghost" id="cookie-again">🔄 다시 뽑기</button>' +
+      '</div>' +
+      '<div class="url-box" id="cookie-url-box">' + esc(cookieShareUrl()) + '</div></section>' +
+
+      '<p class="hint" style="margin-top:16px;color:#a99680">포춘쿠키는 재미와 참고용이에요. 오늘도 좋은 일만 가득하길! 🥠</p>';
+
+    host.innerHTML = html;
+    try { history.replaceState(null, '', cookieShareUrl()); } catch (e) {}
+    gaEvent('cookie_result', {
+      fortune_idx: r.fortuneIdx,
+      element: el.name,
+      lucky_color: r.color,
+      lucky_dir: r.dir,
+      lucky_time: r.time,
+      seed: r.seed,
+      source: source || 'open'
+    });
+    $('#cookie-share').addEventListener('click', function () { shareResult(cookieShareText(), cookieShareUrl()); });
+    $('#cookie-copy').addEventListener('click', function () { copyText(cookieShareUrl()); toast('포춘쿠키 결과 링크를 복사했어요!'); });
+    $('#cookie-again').addEventListener('click', function () {
+      state.cookie.nonce++;
+      var seed = cookieSeedFor(state.cookie.nonce);
+      var res = $('#cookie-result');
+      res.hidden = true; res.innerHTML = '';
+      $('#cookie-intro').hidden = false;
+      var btn = $('#cookie-btn'); btn.classList.remove('is-cracking');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      openCookie(seed, 'again');
+    });
+    setTimeout(function () {
+      var t = $('#cookie-result');
+      if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }
+
   /* ---------------- Tabs / Router ---------------- */
+  var ALL_TABS = ['fortune', 'quiz', 'tarot', 'compat', 'cookie'];
+  var TAB_PARAMS = {
+    fortune: ['tab', 'd', 'c', 'l', 't', 'g', 'n'],
+    quiz: ['tab', 'q', 'ref'],
+    tarot: ['tab', 'card', 'or', 'topic'],
+    compat: ['tab', 'a', 'ac', 'al', 'b', 'bc', 'bl', 'r', 'an', 'bn'],
+    cookie: ['tab', 's']
+  };
+
   function setTab(tab, skipUrl) {
-    state.tab = tab === 'quiz' ? 'quiz' : 'fortune';
+    if (ALL_TABS.indexOf(tab) < 0) tab = 'fortune';
+    state.tab = tab;
     $$('.tab').forEach(function (b) {
-      var on = b.getAttribute('data-tab') === state.tab;
+      var on = b.getAttribute('data-tab') === tab;
       b.classList.toggle('is-active', on);
       b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    $('#view-fortune').hidden = state.tab !== 'fortune';
-    $('#view-quiz').hidden = state.tab !== 'quiz';
+    ALL_TABS.forEach(function (t) {
+      var v = $('#view-' + t);
+      if (v) v.hidden = t !== tab;
+    });
     if (!skipUrl) {
       try {
         var q = new URLSearchParams(location.search);
-        q.set('tab', state.tab);
-        if (state.tab === 'fortune') { q.delete('q'); q.delete('ref'); }
-        else { q.delete('d'); q.delete('c'); q.delete('l'); q.delete('t'); q.delete('g'); q.delete('n'); }
+        var keep = TAB_PARAMS[tab];
+        var keys = [];
+        q.forEach(function (v, k) { if (keys.indexOf(k) < 0) keys.push(k); });
+        keys.forEach(function (k) { if (keep.indexOf(k) < 0) q.delete(k); });
+        q.set('tab', tab);
         var qs = q.toString();
         history.replaceState(null, '', location.pathname + (qs ? '?' + qs : ''));
       } catch (e) {}
@@ -1314,6 +2177,27 @@
       return;
     }
     if (tab === 'quiz') { setTab('quiz', true); return; }
+    if (tab === 'tarot') {
+      setTab('tarot', true);
+      if (!applyTarotFromUrl(params)) resetTarotView();
+      return;
+    }
+    if (tab === 'compat') {
+      setTab('compat', true);
+      if (!applyCompatFromUrl(params)) resetCompatView();
+      return;
+    }
+    if (tab === 'cookie') {
+      setTab('cookie', true);
+      var cs = params.get('s');
+      if (cs && /^\d+$/.test(cs)) {
+        state.cookie.nonce = 0;
+        showCookieResult(Number(cs) >>> 0, 'shared_link');
+      } else {
+        resetCookieView();
+      }
+      return;
+    }
     if (tab === 'fortune' || params.get('d')) {
       setTab('fortune', true);
       if (params.get('d')) applyFortuneFromUrl(params);
@@ -1324,8 +2208,36 @@
 
   function initEvents() {
     document.addEventListener('click', onItemLinkClick);
-    $$('.tab').forEach(function (b) { b.addEventListener('click', function () { setTab(b.getAttribute('data-tab')); }); });
+    $$('.tab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-tab');
+        setTab(t);
+        try {
+          if (t === 'tarot' && state.tarot.result) history.replaceState(null, '', tarotShareUrl());
+          else if (t === 'compat' && state.compat.result) history.replaceState(null, '', compatShareUrl());
+          else if (t === 'cookie' && state.cookie.seed !== null) history.replaceState(null, '', cookieShareUrl());
+        } catch (e) {}
+      });
+    });
     $('#quiz-start').addEventListener('click', startQuiz);
+
+    /* 오늘의 타로 */
+    $('#tarot-topics').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.topic-btn') : null;
+      if (!b) return;
+      state.tarot.topic = b.getAttribute('data-topic');
+      syncTarotTopicUI();
+    });
+    $('#tarot-shuffle').addEventListener('click', function () {
+      state.tarot.nonce = 0;
+      showTarotBoard();
+    });
+    $('#tarot-board').addEventListener('click', onTarotBoardClick);
+    syncTarotTopicUI();
+
+    /* 포춘쿠키 */
+    $('#cookie-btn').addEventListener('click', function () { openCookie(cookieSeedFor(state.cookie.nonce), 'open'); });
+    $('#cookie-open').addEventListener('click', function () { openCookie(cookieSeedFor(state.cookie.nonce), 'open'); });
 
     $('#modal-close').addEventListener('click', closeCardModal);
     $('#card-modal').addEventListener('click', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-modal-close')) closeCardModal(); });
@@ -1339,6 +2251,7 @@
 
   function init() {
     initFortuneForm();
+    initCompatForm();
     initEvents();
     initFromUrl();
   }

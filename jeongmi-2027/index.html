@@ -11,11 +11,11 @@
   </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>2027 정미년 신년운세 · 성향 테스트</title>
-  <meta name="description" content="2027 정미년(붉은 양의 해) 신년운세와 부족한 오행을 채워 주는 개운템, 연말·새해 생존 본능 성향 테스트. 생년월일만 넣으면 사주팔자·오행을 직접 계산해 2027년 총운과 월별 흐름을 알려 드립니다. 무료 · 로그인 없음.">
+  <title>2027 정미년 신년운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키</title>
+  <meta name="description" content="2027 정미년(붉은 양의 해) 신년운세와 생존 본능 성향 테스트, 오늘의 타로, 두 사람의 사주 궁합, 황금 포춘쿠키까지 — 5가지 무료 운세·테스트. 생년월일만 넣으면 사주팔자·오행을 직접 계산하고 오늘의 개운템도 추천해 드립니다. 무료 · 로그인 없음.">
   <meta name="theme-color" content="#17110e">
-  <meta property="og:title" content="2027 정미년 신년운세 · 성향 테스트">
-  <meta property="og:description" content="붉은 양의 해, 내 사주에 부족한 기운과 2027년 개운템 찾기. 8문항 성향 테스트로 친구와 궁합도 비교해 보세요!">
+  <meta property="og:title" content="2027 정미년 신년운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키">
+  <meta property="og:description" content="붉은 양의 해, 내 사주에 부족한 기운과 2027년 개운템 찾기. 성향 테스트, 오늘의 타로 한 장, 두 사람 사주 궁합, 포춘쿠키까지 5가지 무료 운세·테스트!">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c8402c'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23fff7e8' font-family='serif'%3E%E7%BE%8A%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -34,14 +34,17 @@
 
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="brand" href="./" aria-label="2027 정미년 신년운세 홈">
+      <a class="brand" href="./" aria-label="2027 정미년 운세 홈">
         <span class="brand-mark" aria-hidden="true">羊</span>
-        <span class="brand-text">2027 정미년<small>신년운세 · 성향테스트</small></span>
+        <span class="brand-text">2027 정미년<small>운세 · 테스트 5종</small></span>
       </a>
     </div>
     <nav class="tabs" role="tablist" aria-label="메뉴">
       <button class="tab is-active" id="tab-fortune" role="tab" aria-selected="true" aria-controls="view-fortune" data-tab="fortune">🔮 신년운세</button>
       <button class="tab" id="tab-quiz" role="tab" aria-selected="false" aria-controls="view-quiz" data-tab="quiz">🎯 성향테스트</button>
+      <button class="tab" id="tab-tarot" role="tab" aria-selected="false" aria-controls="view-tarot" data-tab="tarot">🃏 오늘의 타로</button>
+      <button class="tab" id="tab-compat" role="tab" aria-selected="false" aria-controls="view-compat" data-tab="compat">💞 사주 궁합</button>
+      <button class="tab" id="tab-cookie" role="tab" aria-selected="false" aria-controls="view-cookie" data-tab="cookie">🥠 포춘쿠키</button>
     </nav>
   </header>
 
@@ -129,13 +132,177 @@
       <div id="quiz-play" hidden></div>
       <div id="quiz-result" hidden></div>
     </section>
+
+    <!-- ============ 오늘의 타로 ============ -->
+    <section id="view-tarot" class="view" role="tabpanel" aria-labelledby="tab-tarot" hidden>
+      <div class="hero">
+        <p class="eyebrow">오늘의 카드 한 장 · 메이저 아르카나 22</p>
+        <h1>오늘의 <em>타로</em> 한 장</h1>
+        <p class="hero-sub">주제를 고르고, 마음이 끌리는 카드 한 장을<br>뒤집어 오늘의 메시지를 확인해 보세요.</p>
+      </div>
+
+      <div class="card tarot-setup" id="tarot-setup">
+        <h2 class="card-title">오늘 어떤 운이 궁금하세요?</h2>
+        <div class="topic-grid" id="tarot-topics" role="group" aria-label="타로 주제">
+          <button type="button" class="topic-btn is-active" data-topic="all" aria-pressed="true">✨ 전체</button>
+          <button type="button" class="topic-btn" data-topic="love" aria-pressed="false">💗 연애운</button>
+          <button type="button" class="topic-btn" data-topic="money" aria-pressed="false">💰 금전운</button>
+          <button type="button" class="topic-btn" data-topic="work" aria-pressed="false">💼 직장·학업운</button>
+          <button type="button" class="topic-btn" data-topic="today" aria-pressed="false">🌤 오늘의 총운</button>
+        </div>
+        <p class="tarot-guide" id="tarot-guide">오늘 하루, 어떤 메시지가 필요하세요?</p>
+        <button class="btn btn-primary btn-block" type="button" id="tarot-shuffle">카드 섞어 펼치기 🔮</button>
+        <p class="hint">카드는 매일 같은 날에는 같은 배열로 펼쳐져요. 재미와 참고용입니다.</p>
+      </div>
+
+      <div id="tarot-board-wrap" hidden>
+        <p class="tarot-pick-hint" id="tarot-pick-hint">마음이 가는 카드 한 장을 탭하세요</p>
+        <div class="tarot-board" id="tarot-board" role="group" aria-label="뒤집힌 타로 카드 5장"></div>
+      </div>
+
+      <div id="tarot-result" hidden></div>
+    </section>
+
+    <!-- ============ 사주 궁합 ============ -->
+    <section id="view-compat" class="view" role="tabpanel" aria-labelledby="tab-compat" hidden>
+      <div class="hero" id="compat-hero">
+        <p class="eyebrow">두 사람의 사주로 보는 궁합</p>
+        <h1>우리 <em>사주 궁합</em>은<br>몇 점일까?</h1>
+        <p class="hero-sub">생년월일만 넣으면 만세력으로 두 사람의 띠·일간·오행을<br>직접 계산해 궁합 점수와 2027년 관계 조언을 알려 드려요.</p>
+        <div class="hero-badges"><span>무료</span><span>1초 계산</span><span>로그인 없음</span></div>
+      </div>
+
+      <form id="compat-form" class="card form-card" novalidate>
+        <h2 class="card-title">두 사람 정보 입력</h2>
+
+        <div class="person-box">
+          <div class="person-label"><span class="person-badge me">나</span> 첫 번째 사람</div>
+          <div class="field">
+            <label for="ca-name">이름 <span class="opt">(선택)</span></label>
+            <input id="ca-name" type="text" maxlength="12" placeholder="결과에 표시할 이름" autocomplete="off" enterkeyhint="next">
+          </div>
+          <div class="field">
+            <span class="label" id="ca-cal-label">달력</span>
+            <div class="seg" id="ca-cal-seg" role="group" aria-labelledby="ca-cal-label">
+              <button type="button" class="seg-btn is-active" data-cal="s" aria-pressed="true">양력</button>
+              <button type="button" class="seg-btn" data-cal="l" aria-pressed="false">음력</button>
+              <label class="leap" id="ca-leap-wrap" hidden><input type="checkbox" id="ca-leap"> 윤달</label>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="ca-date-label">생년월일</span>
+            <div class="date-row" role="group" aria-labelledby="ca-date-label">
+              <select id="ca-year" aria-label="첫 번째 사람 태어난 해"></select>
+              <select id="ca-month" aria-label="첫 번째 사람 태어난 달"></select>
+              <select id="ca-day" aria-label="첫 번째 사람 태어난 날"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="person-box">
+          <div class="person-label"><span class="person-badge you">상대</span> 두 번째 사람</div>
+          <div class="field">
+            <label for="cb-name">이름 <span class="opt">(선택)</span></label>
+            <input id="cb-name" type="text" maxlength="12" placeholder="상대 이름" autocomplete="off" enterkeyhint="next">
+          </div>
+          <div class="field">
+            <span class="label" id="cb-cal-label">달력</span>
+            <div class="seg" id="cb-cal-seg" role="group" aria-labelledby="cb-cal-label">
+              <button type="button" class="seg-btn is-active" data-cal="s" aria-pressed="true">양력</button>
+              <button type="button" class="seg-btn" data-cal="l" aria-pressed="false">음력</button>
+              <label class="leap" id="cb-leap-wrap" hidden><input type="checkbox" id="cb-leap"> 윤달</label>
+            </div>
+          </div>
+          <div class="field">
+            <span class="label" id="cb-date-label">생년월일</span>
+            <div class="date-row" role="group" aria-labelledby="cb-date-label">
+              <select id="cb-year" aria-label="두 번째 사람 태어난 해"></select>
+              <select id="cb-month" aria-label="두 번째 사람 태어난 달"></select>
+              <select id="cb-day" aria-label="두 번째 사람 태어난 날"></select>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label" id="compat-rel-label">어떤 사이인가요?</span>
+          <div class="seg rel-seg" id="compat-rel-seg" role="group" aria-labelledby="compat-rel-label">
+            <button type="button" class="seg-btn is-active" data-rel="lover" aria-pressed="true">💞 연인</button>
+            <button type="button" class="seg-btn" data-rel="crush" aria-pressed="false">💓 썸</button>
+            <button type="button" class="seg-btn" data-rel="friend" aria-pressed="false">🤝 친구</button>
+            <button type="button" class="seg-btn" data-rel="coworker" aria-pressed="false">💼 동료</button>
+          </div>
+        </div>
+
+        <p class="form-err" id="compat-err" role="alert" hidden></p>
+        <button class="btn btn-primary btn-block" type="submit" id="compat-submit">우리 사주 궁합 보기 💞</button>
+        <p class="hint">재미와 참고용입니다. 궁합은 서로의 노력이 더 중요해요.</p>
+      </form>
+
+      <div id="compat-result" hidden></div>
+    </section>
+
+    <!-- ============ 포춘쿠키 ============ -->
+    <section id="view-cookie" class="view" role="tabpanel" aria-labelledby="tab-cookie" hidden>
+      <div class="hero">
+        <p class="eyebrow">오늘의 행운이 든 황금 쿠키</p>
+        <h1>오늘의 <em>포춘쿠키</em></h1>
+        <p class="hero-sub">쿠키를 탭해서 쩍 갈라 보세요.<br>오늘의 한 줄 예언과 행운의 숫자·색·시간대를 알려 드려요.</p>
+      </div>
+
+      <div class="card cookie-intro-card" id="cookie-intro">
+        <p class="cookie-kicker">오늘의 한 줄 예언이 든 황금 포춘쿠키</p>
+        <button type="button" class="cookie-btn" id="cookie-btn" aria-label="포춘쿠키 열기">
+          <span class="cookie-glow" aria-hidden="true"></span>
+          <svg viewBox="0 0 220 190" class="cookie-svg" aria-hidden="true">
+            <defs>
+              <linearGradient id="ckGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0" stop-color="#ffe7a8"/><stop offset=".5" stop-color="#e9b04a"/><stop offset="1" stop-color="#b9781c"/>
+              </linearGradient>
+              <linearGradient id="ckSlip" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#fffdf4"/><stop offset="1" stop-color="#f3e2bd"/>
+              </linearGradient>
+            </defs>
+            <g class="ck-slip">
+              <rect x="82" y="42" width="56" height="104" rx="8" fill="url(#ckSlip)" stroke="#d9a441" stroke-width="2"/>
+              <text x="110" y="74" text-anchor="middle" font-size="12" font-weight="800" fill="#8f2718" font-family="serif">FORTUNE</text>
+              <line x1="92" y1="88" x2="128" y2="88" stroke="#c9a35a" stroke-width="2"/>
+              <line x1="92" y1="100" x2="128" y2="100" stroke="#c9a35a" stroke-width="2"/>
+              <line x1="96" y1="112" x2="124" y2="112" stroke="#c9a35a" stroke-width="2"/>
+            </g>
+            <g class="ck-half ck-left">
+              <path d="M110 26 C72 26 44 54 44 90 C44 128 74 156 110 156 L110 130 L101 118 L112 104 L102 90 L113 76 L104 62 L112 48 Z" fill="url(#ckGrad)" stroke="#8f5a12" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="74" cy="78" r="5" fill="#a86a16" opacity=".55"/>
+              <circle cx="84" cy="120" r="4" fill="#a86a16" opacity=".5"/>
+              <circle cx="66" cy="102" r="3" fill="#a86a16" opacity=".45"/>
+              <path d="M62 62 C70 50 82 42 94 38" fill="none" stroke="#fff3d0" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+            </g>
+            <g class="ck-half ck-right">
+              <path d="M110 26 C148 26 176 54 176 90 C176 128 146 156 110 156 L110 130 L118 118 L108 104 L117 90 L107 76 L116 62 L108 48 Z" fill="url(#ckGrad)" stroke="#8f5a12" stroke-width="3" stroke-linejoin="round"/>
+              <circle cx="146" cy="82" r="5" fill="#a86a16" opacity=".55"/>
+              <circle cx="136" cy="122" r="4" fill="#a86a16" opacity=".5"/>
+              <circle cx="154" cy="104" r="3" fill="#a86a16" opacity=".45"/>
+              <path d="M158 64 C150 52 138 44 126 40" fill="none" stroke="#fff3d0" stroke-width="5" stroke-linecap="round" opacity=".55"/>
+            </g>
+            <g class="ck-sparks">
+              <text x="34" y="48" font-size="18" fill="#f2cd7c">✦</text>
+              <text x="172" y="42" font-size="14" fill="#f2cd7c">✦</text>
+              <text x="164" y="168" font-size="16" fill="#f2cd7c">✧</text>
+            </g>
+          </svg>
+        </button>
+        <p class="cookie-tip">쿠키를 탭해 오늘의 예언을 열어 보세요 🥠</p>
+        <button class="btn btn-primary btn-block" type="button" id="cookie-open">🥠 황금 쿠키 열기</button>
+      </div>
+
+      <div id="cookie-result" hidden></div>
+    </section>
   </main>
 
   <footer class="site-footer">
     <p class="disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
     <p class="footer-note">가격·리뷰 수는 2026년 12월 26일 확인값이며 실제 가격은 변동될 수 있습니다.</p>
-    <p class="footer-note">운세·테스트 결과는 전통 역법과 재미 요소를 바탕으로 한 참고용 콘텐츠입니다.</p>
-    <p class="footer-copy">2027 정미년 신년운세 · 성향 테스트</p>
+    <p class="footer-note">운세·타로·궁합·테스트 결과는 전통 역법과 재미 요소를 바탕으로 한 참고용 콘텐츠입니다.</p>
+    <p class="footer-copy">2027 정미년 운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키</p>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -159,6 +326,9 @@
   <script src="vendor/korean-lunar-calendar.min.js"></script>
   <script src="data/fortune_data.js"></script>
   <script src="data/quiz_data.js"></script>
+  <script src="data/tarot_data.js"></script>
+  <script src="data/compat_data.js"></script>
+  <script src="data/cookie_data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

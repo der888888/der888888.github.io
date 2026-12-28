@@ -1,10 +1,12 @@
-# 🔮 2027 정미년 신년운세 + 성향 테스트 (정적 웹서비스)
+# 🔮 2027 정미년 운세 · 테스트 5종 (정적 웹서비스)
 
 서버비·API비 **0원**으로 운영하는 정적 사이트 (GitHub Pages 배포용).
-브라우저에서 사주팔자·오행·월운을 자체 로직으로 계산하고, 결과 하단에 쿠팡 파트너스 개운템을 배치합니다.
+브라우저에서 사주팔자·오행·월운·궁합을 자체 로직으로 계산하고, 결과 하단에 쿠팡 파트너스 개운템을 배치합니다.
 
-- 작성일: 2026-12-26
-- 상태: **배포 완료 — https://der888888.github.io/jeongmi-2027/ (GitHub Pages, `der888888/der888888.github.io` 저장소의 `jeongmi-2027/` 폴더)**
+**메뉴 5종** (상단 탭): ① 🔮 신년운세 (`?tab=fortune`) ② 🎯 성향테스트 (`?tab=quiz`) ③ 🃏 오늘의 타로 (`?tab=tarot`) ④ 💞 사주 궁합 (`?tab=compat`) ⑤ 🥠 포춘쿠키 (`?tab=cookie`)
+
+- 작성일: 2026-12-26 · 5종 확장: 2026-12-28
+- 상태: **배포 완료 — https://der888888.github.io/jeongmi-2027/ (GitHub Pages, `der888888/der888888.github.io` 저장소의 `jeongmi-2027/` 폴더) · 쿠팡 파트너스 웹사이트 목록 등록·스크린샷 첨부 완료 (2026-12-26)**
 
 ---
 
@@ -12,12 +14,15 @@
 
 ```
 work/web_fortune/
-├── index.html                       # 진입 페이지 (신년운세 / 성향테스트 탭, 결과 카드 모달)
-├── styles.css                       # 모바일 퍼스트(375~480px) 다크/크림 모던 오리엔탈 스타일
-├── app.js                           # 사주 계산·운세 생성·퀴즈·공유·Canvas 카드 렌더링
+├── index.html                       # 진입 페이지 (5개 탭, 결과 카드 모달)
+├── styles.css                       # 모바일 퍼스트(375~480px) 다크/크림 모던 오리엔탈 스타일 (5탭 3+2 그리드, 타로 카드 뒤집기, 포춘쿠키 갈라짐 애니메이션)
+├── app.js                           # 사주 계산·운세 생성·퀴즈·타로·궁합·포춘쿠키·공유·Canvas 카드 렌더링
 ├── data/
 │   ├── fortune_data.js              # 오행·천간지지·십신·2027 월운·문구·쿠팡 개운템 12종
-│   └── quiz_data.js                 # 성향 테스트 8문항·8유형·궁합 문구
+│   ├── quiz_data.js                 # 성향 테스트 8문항·8유형·궁합 문구
+│   ├── tarot_data.js                # 오늘의 타로: 주제 5종 + 메이저 아르카나 22장(정·역방향 리딩)
+│   ├── compat_data.js               # 사주 궁합: 관계 4종·띠 궁합·일간 케미·등급·2027 조언 풀
+│   └── cookie_data.js               # 포춘쿠키: 한 줄 예언 36종·행운의 색/방향/시간대 풀
 ├── vendor/
 │   ├── korean-lunar-calendar.min.js # 음력↔양력 (KARI 기준, MIT, 17KB) — index.html에서 로드
 │   └── korean-lunar-calendar.LICENSE
@@ -37,13 +42,13 @@ python3 -m http.server 8765 --directory work/web_fortune
 # 브라우저에서 http://localhost:8765/
 ```
 
-### GitHub Pages 배포 (완료)
+### GitHub Pages 배포 (컨펌 후)
 
-- 공개 URL: **https://der888888.github.io/jeongmi-2027/**
-- 호스팅: `der888888/der888888.github.io` 저장소(사용자 사이트, Pages `main` / `/` 설정됨)의 `jeongmi-2027/` 폴더
-  - GitHub 연결 앱에 저장소 생성 권한이 없어 새 저장소 `jeongmi-2027` 대신 기존 사용자 사이트 저장소의 하위 경로로 배포함
-- 배포 파일: `index.html`·`styles.css`·`app.js`·`data/`·`vendor/` (`preview/`·테스트 파일 제외)
-- 공유 URL은 `location.origin + location.pathname` 기준으로 자동 생성되므로 경로가 바뀌어도 그대로 동작
+1. GitHub에 새 공개 저장소 생성 (예: `2027-fortune`)
+2. `work/web_fortune/` 안의 `index.html`·`styles.css`·`app.js`·`data/`·`vendor/`만 푸시 (`preview/` 제외)
+3. 저장소 Settings → Pages → Source: `main` / `/ (root)` → Save
+4. 몇 분 뒤 `https://<계정>.github.io/<저장소>/` 로 공개됨
+5. 공유 URL은 `location.origin + location.pathname` 기준으로 자동 생성되므로 경로가 바뀌어도 그대로 동작
 
 ---
 
@@ -71,7 +76,28 @@ python3 -m http.server 8765 --directory work/web_fortune
 - 친구에게 보내기: `?tab=quiz&ref=<내 유형코드>` 링크 → 친구가 열면 "친구가 보낸 테스트" 배너 → 8문항 후 내 결과와의 궁합이 **자동 표시**
 - `?tab=quiz&q=<유형코드>` 로 결과를 바로 공유 가능
 
-### C. 공유·저장
+### C. 오늘의 타로 탭 (`?tab=tarot`)
+- 주제 선택: ✨ 전체 / 💗 연애운 / 💰 금전운 / 💼 직장·학업운 / 🌤 오늘의 총운
+- "카드 섞어 펼치기" → 뒤집힌 카드 5장(날짜+주제 시드로 매일 같은 배열) → 1장 탭 → 3D 뒤집기 애니메이션 → 메이저 아르카나 22장 중 1장(정방향/역방향, 시드 기반 약 36% 역방향)
+- 결과: 카드 심볼(카드별 고유 SVG 22종, 역방향은 180° 회전 + '역방향' 배지)·로마숫자·영문명·키워드 3개·오늘의 해석·연애/금전/일·학업 포인트(선택 주제 하이라이트)·오늘 피해야 할 것·카드 오행의 개운템(기존 12종 링크 + 다른 기운 접기 + 대가성 문구)
+- 공유 링크: `?tab=tarot&card=<0~21>&or=u|r&topic=all|love|money|work|today` (열면 결과 자동 복원)
+- 다른 카드 뽑기(비드 변경) / 주제 바꾸기 / 공유·링크 복사
+- GA4: `tarot_result` (`card_id`, `card_name`, `orientation`, `topic`, `element`, `source`)
+
+### D. 사주 궁합 탭 (`?tab=compat`)
+- 입력: 나·상대 이름(선택), 생년월일(양력/음력+윤달) 2명, 관계(💞 연인 / 💓 썸 / 🤝 친구 / 💼 동료)
+- 계산(기존 만세력·천간지지·오행 로직 재사용): 두 사람의 년·월·일주, 일간, 오행 비율, 부족/과다 오행 → 띠 궁합(육합·삼합·같은 띠·무난·원진·충), 일간 케미(같은 일간·비화·상생·상극), 서로 채워 주는 부족 오행(상대가 2개 이상 보유한 오행), 시드 기반 ±3 보정
+- 결과: 궁합 점수(50~99) 점수 링·등급(관계별 명칭)·한 줄 요약, 띠 궁합 카드 2장, 일간·오행 비교 막대(부족 표시), 부족 오행 보충 분석, 2027 정미년 관계 조언(관계·점수대별 3종 풀 + 사람별 세운 보충 문장), 관계별 개운템(두 사람 용신 오행 중심, 기존 12종 + 대가성 문구)
+- 공유 링크: `?tab=compat&a=YYYYMMDD&ac=s|l&al=1&b=…&bc=…&bl=1&r=lover|crush|friend|coworker&an=이름&bn=이름`
+- GA4: `compat_result` (`score`, `grade`, `relationship`, `zodiac_relation`, `daygan_relation`, `score_band`, `source`)
+
+### E. 포춘쿠키 탭 (`?tab=cookie`)
+- 황금 쿠키 버튼(또는 '황금 쿠키 열기') 탭 → 쿠키 두 조각이 쩍 갈라지며 종이 쪽지가 올라오는 SVG/CSS 애니메이션(약 0.95초)
+- 결과: 오늘의 한 줄 예언(36종 풀), 행운의 번호 6개(1~45 중복 없이), 행운의 색·방향·시간대, 오늘의 기운(오행 1종)과 그 오행의 개운템(기존 12종 + 다른 기운 접기 + 대가성 문구)
+- 시드 기반(날짜+뽑기 횟수)으로 같은 링크는 같은 결과 복원. '다시 뽑기'는 새 시드로 다시 갈라짐
+- 공유 링크: `?tab=cookie&s=<seed>` / GA4: `cookie_result` (`fortune_idx`, `element`, `lucky_color`, `lucky_dir`, `lucky_time`, `seed`, `source`)
+
+### F. 공유·저장
 - 결과 카드 PNG 저장: 외부 라이브러리 없이 **Canvas 2D 직접 렌더링** (900×1200)
   - 신년운세 카드: 점수 링·키워드·오행 막대·부족 기운·개운템 2개·사이트 주소·대가성 문구
   - 테스트 카드: 이모지·유형명·태그라인·축 칩·키워드·2027 한 줄·궁합 코드·사이트 주소
@@ -79,6 +105,11 @@ python3 -m http.server 8765 --directory work/web_fortune
 - URL 공유: 결과 파라미터가 포함된 주소를 자동 생성
   - 운세: `?tab=fortune&d=YYYYMMDD&c=s|l&l=1&t=HHMM&g=m|f&n=이름`
   - 테스트: `?tab=quiz&q=유형코드`, 친구 초대: `?tab=quiz&ref=유형코드`
+  - 타로: `?tab=tarot&card=0~21&or=u|r&topic=all|love|money|work|today`
+  - 궁합: `?tab=compat&a=YYYYMMDD&ac=s|l&al=1&b=YYYYMMDD&bc=s|l&bl=1&r=lover|crush|friend|coworker&an=이름&bn=이름`
+  - 포춘쿠키: `?tab=cookie&s=<seed>`
+- 탭을 바꾸면 현재 탭에 속하지 않는 URL 파라미터는 자동 정리
+- GA4 이벤트: `page_view` · `fortune_result` · `test_result` · `tarot_result` · `compat_result` · `cookie_result` · `coupang_click`(`link_placement`: fortune/quiz/tarot/compat/cookie)
 - 카카오톡·SNS 공유: Web Share API(`navigator.share`, 모바일에서 카카오톡 등 공유 시트) 사용, 미지원 브라우저는 링크 복사 + 토스트 안내
 - URL로 열면 결과가 자동 복원됨(운세는 폼에 입력값까지 채워짐)
 
@@ -110,7 +141,7 @@ python3 -m http.server 8765 --directory work/web_fortune
 ### 대가성 문구 (필수, 모두 반영됨)
 > 이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
 
-표시 위치: ① 사이트 푸터 ② 운세 결과 개운템 섹션 하단 ③ 테스트 결과 취향 아이템 섹션 하단 ④ 두 결과 카드 PNG 하단(운세 카드) — `data/fortune_data.js`의 `DISCLOSURE` 상수 한 곳에서 관리
+표시 위치: ① 사이트 푸터 ② 운세 결과 개운템 섹션 하단 ③ 테스트 결과 취향 아이템 섹션 하단 ④ 타로·궁합·포춘쿠키 결과의 개운템 섹션 하단 ⑤ 결과 카드 PNG 하단(운세 카드) — `data/fortune_data.js`의 `DISCLOSURE` 상수 한 곳에서 관리. 신규 메뉴 개운템 카드도 같은 `itemCardHtml()`을 써서 `rel="sponsored noopener noreferrer"`가 붙는다.
 
 ---
 
