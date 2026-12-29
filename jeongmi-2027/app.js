@@ -11,6 +11,8 @@
   var TD = window.TAROT_DATA;
   var CMD = window.COMPAT_DATA;
   var CD = window.COOKIE_DATA;
+  var DD = window.DREAM_DATA;
+  var LD = window.LOVE_DATA;
   var ELEMENTS = FD.ELEMENTS;
   var EL_ORDER = FD.ELEMENT_ORDER;
   var STEMS = FD.STEMS;
@@ -27,6 +29,8 @@
     tarot: { topic: 'all', nonce: 0, board: null, picked: null, result: null },
     compat: { result: null },
     cookie: { nonce: 0, seed: null, opened: false, cracking: false, result: null },
+    dream: { query: '', cat: 'all', id: null },
+    love: { mode: 'mind', nonce: 0, board: null, picks: [], result: null, picking: false },
     cardCanvas: null,
     cardShare: null
   };
@@ -53,6 +57,8 @@
     else if (a.closest('#tarot-result')) placement = 'tarot';
     else if (a.closest('#compat-result')) placement = 'compat';
     else if (a.closest('#cookie-result')) placement = 'cookie';
+    else if (a.closest('#dream-result')) placement = 'dream';
+    else if (a.closest('#love-result')) placement = 'love';
     gaEvent('coupang_click', {
       item_id: itemId || 'unknown',
       item_name: item ? item.short : '',
@@ -2083,14 +2089,535 @@
     }, 60);
   }
 
+  /* =========================================================
+     💭 꿈해몽 사전
+     ========================================================= */
+  var DREAM_CATS = ['all', 'wealth', 'animal', 'daily', 'nature'];
+  var DREAM_BY_ID = {};
+  DD.DREAMS.forEach(function (d) { DREAM_BY_ID[d.id] = d; });
+
+  function dreamSearchNorm(s) {
+    return String(s || '').toLowerCase().replace(/[\s·,._\-]+/g, '');
+  }
+  function initDreamIndex() {
+    DD.DREAMS.forEach(function (d) {
+      d._hay = dreamSearchNorm(d.title + ' ' + d.keys.join(' ') + ' ' + d.one + ' ' + DD.CATS[d.cat].name);
+    });
+  }
+  function dreamMatches(d, q) {
+    var nq = dreamSearchNorm(q);
+    if (!nq) return true;
+    if (d._hay.indexOf(nq) >= 0) return true;
+    var tokens = String(q || '').trim().toLowerCase().split(/\s+/).map(dreamSearchNorm).filter(Boolean);
+    if (tokens.length > 1) return tokens.every(function (t) { return d._hay.indexOf(t) >= 0; });
+    return false;
+  }
+  function renderDreamControls() {
+    $('#dream-popular').innerHTML = DD.POPULAR.map(function (p) {
+      return '<button type="button" class="dream-chip" data-id="' + p.id + '">' + esc(p.label) + '</button>';
+    }).join('');
+    $('#dream-cats').innerHTML = DREAM_CATS.map(function (k) {
+      var c = DD.CATS[k];
+      return '<button type="button" class="cat-btn' + (k === 'all' ? ' is-active' : '') + '" data-cat="' + k + '" aria-pressed="' + (k === 'all' ? 'true' : 'false') + '">' + c.emoji + ' ' + esc(c.name) + '</button>';
+    }).join('');
+  }
+  function syncDreamUI() {
+    var cat = state.dream.cat;
+    $$('#dream-cats .cat-btn').forEach(function (b) {
+      var on = b.getAttribute('data-cat') === cat;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var clr = $('#dream-clear');
+    if (clr) clr.hidden = !state.dream.query;
+  }
+  function renderDreamList() {
+    var q = state.dream.query, cat = state.dream.cat;
+    var list = DD.DREAMS.filter(function (d) { return (cat === 'all' || d.cat === cat) && dreamMatches(d, q); });
+    var host = $('#dream-list');
+    var cnt = $('#dream-count');
+    if (cnt) {
+      cnt.innerHTML = '꿈 <b>' + DD.DREAMS.length + '종</b> 중 <b>' + list.length + '개</b>' +
+        (q ? ' · “' + esc(q) + '” 검색 결과' : (cat !== 'all' ? ' · ' + DD.CATS[cat].emoji + ' ' + DD.CATS[cat].name : ' · 전체 보기'));
+    }
+    if (!list.length) {
+      host.innerHTML = '<div class="dream-empty"><p>“' + esc(q) + '”에 맞는 꿈을 찾지 못했어요.</p>' +
+        '<p class="dream-empty-sub">비슷한 키워드로 다시 검색하거나 인기 꿈 칩을 눌러 보세요. (예: 돼지, 뱀, 이빨, 돈)</p></div>';
+      return;
+    }
+    host.innerHTML = list.map(function (d) {
+      var g = DD.GRADES[d.grade];
+      return '<button type="button" class="dream-item" data-id="' + d.id + '">' +
+        '<span class="dream-grade grade-' + d.grade + '">' + g.emoji + ' ' + esc(g.badge) + '</span>' +
+        '<span class="dream-item-body"><span class="dream-item-title">' + esc(d.title) + '</span>' +
+        '<span class="dream-item-one">' + esc(d.one) + '</span></span>' +
+        '<span class="dream-item-arrow" aria-hidden="true">›</span></button>';
+    }).join('');
+  }
+  function dreamShareUrl(id) {
+    var q = new URLSearchParams();
+    q.set('tab', 'dream');
+    if (id) q.set('id', id);
+    return baseUrl() + '?' + q.toString();
+  }
+  function dreamShareText(d) {
+    return '💭 꿈해몽 · ' + d.title + ' [' + DD.GRADES[d.grade].label + '] — ' + d.one;
+  }
+  function resetDreamView() {
+    state.dream.id = null;
+    var res = $('#dream-result');
+    var sc = $('#dream-search-card');
+    if (res) { res.hidden = true; res.innerHTML = ''; }
+    if (sc) sc.hidden = false;
+    syncDreamUI();
+    renderDreamList();
+  }
+  function showDreamResult(id, source) {
+    var d = DREAM_BY_ID[id];
+    if (!d) { resetDreamView(); return false; }
+    state.dream.id = id;
+    var g = DD.GRADES[d.grade], c = DD.CATS[d.cat], el = ELEMENTS[d.element];
+    var items = itemsFor(d.element);
+    var otherEls = EL_ORDER.filter(function (k) { return k !== d.element; });
+    var sleepTip = DD.SLEEP_TIPS[d.element] || el.tip;
+    var sc = $('#dream-search-card');
+    if (sc) sc.hidden = true;
+    var host = $('#dream-result');
+    host.hidden = false;
+    var shareUrl = dreamShareUrl(id);
+    var keysHtml = d.keys.slice(0, 6).map(function (k) { return '<span class="kw-chip">#' + esc(k) + '</span>'; }).join('');
+    var shareText = dreamShareText(d);
+
+    var html = '' +
+      '<div class="dream-res-hero grade-' + d.grade + '">' +
+      '<div class="dream-hero-top"><span class="dream-grade-big">' + g.emoji + ' ' + esc(g.label) + '</span>' +
+      '<span class="dream-cat-tag">' + c.emoji + ' ' + esc(c.name) + '</span></div>' +
+      '<h2 class="dream-title">' + esc(d.title) + '</h2>' +
+      '<p class="dream-one">' + esc(d.one) + '</p>' +
+      '<div class="dream-kws tkw-row">' + keysHtml + '</div></div>' +
+
+      '<section class="card sec" aria-label="상세 풀이">' +
+      '<div class="sec-head"><span class="sec-num">1</span><h3 class="sec-title">상세 풀이</h3></div>' +
+      '<p class="dream-detail">' + esc(d.detail) + '</p></section>' +
+
+      '<section class="card sec" aria-label="재물·연애·컨디션">' +
+      '<div class="sec-head"><span class="sec-num">2</span><h3 class="sec-title">재물 · 연애 · 컨디션</h3></div>' +
+      '<div class="dream-dirs">' +
+      '<div class="dream-dir"><span class="dream-dir-ico" aria-hidden="true">💰</span><div><b>재물운</b><p>' + esc(d.money) + '</p></div></div>' +
+      '<div class="dream-dir"><span class="dream-dir-ico" aria-hidden="true">💗</span><div><b>연애운</b><p>' + esc(d.love) + '</p></div></div>' +
+      '<div class="dream-dir"><span class="dream-dir-ico" aria-hidden="true">🌡️</span><div><b>컨디션</b><p>' + esc(d.health) + '</p></div></div>' +
+      '</div></section>' +
+
+      '<section class="card sec" aria-label="오늘의 행동 팁">' +
+      '<div class="sec-head"><span class="sec-num">3</span><h3 class="sec-title">오늘의 행동 팁</h3></div>' +
+      '<div class="dream-tip-box"><span class="avoid-icon" aria-hidden="true">💡</span><p>' + esc(d.tip) + '</p></div></section>' +
+
+      '<section class="card sec" aria-label="개운템·숙면템">' +
+      '<div class="sec-head"><span class="sec-num">4</span><h3 class="sec-title">개운템 · 숙면템 — ' + el.icon + ' ' + el.name + '(' + el.hanja + ') 기운</h3></div>' +
+      '<p class="items-note">이 꿈에는 <b>' + el.name + '(' + el.hanja + ')</b> 기운이 어울려요. ' + esc(el.itemWhy) + '</p>' +
+      '<div class="sleep-tip-box"><b>🌙 숙면 팁</b><p>' + esc(sleepTip) + '</p></div>' +
+      '<div class="items-list" style="margin-top:12px">' + items.map(itemCardHtml).join('') + '</div>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#8f2718;min-height:44px;display:flex;align-items:center">다른 기운 아이템도 함께 보기 (' + otherEls.length + '가지 기운)</summary>' +
+      '<div class="items-list" style="margin-top:10px">' + otherEls.map(function (k) { return itemsFor(k).map(itemCardHtml).join(''); }).join('') + '</div></details>' +
+      '<div class="disclosure-box">' + FD.DISCLOSURE + '<br>가격·리뷰 수는 2026.12.26 기준이며 실제 가격은 변동될 수 있습니다.</div></section>' +
+
+      '<section class="card sec" aria-label="결과 공유">' +
+      '<div class="sec-head"><span class="sec-num">5</span><h3 class="sec-title">결과 공유 · 다른 꿈 찾기</h3></div>' +
+      '<div class="share-col">' +
+      '<button type="button" class="btn btn-primary" id="dream-share">🔗 이 꿈 해몽 공유하기</button>' +
+      '<button type="button" class="btn btn-ghost" id="dream-copy">📋 링크 복사</button>' +
+      '<button type="button" class="btn btn-ghost" id="dream-back">← 다른 꿈 찾기</button>' +
+      '</div>' +
+      '<div class="url-box" id="dream-url-box">' + esc(shareUrl) + '</div></section>' +
+
+      '<p class="hint" style="margin-top:16px;color:#a99680">꿈해몽은 재미와 참고용이에요. 오늘의 선택은 언제나 내 몫! 💭</p>';
+
+    host.innerHTML = html;
+    try { history.replaceState(null, '', shareUrl); } catch (e) {}
+    gaEvent('dream_result', {
+      dream_id: d.id,
+      dream_title: d.title,
+      dream_grade: g.label,
+      dream_grade_key: d.grade,
+      dream_category: c.name,
+      element: el.name,
+      source: source || 'list'
+    });
+    $('#dream-share').addEventListener('click', function () { shareResult(shareText, shareUrl); });
+    $('#dream-copy').addEventListener('click', function () { copyText(shareUrl); toast('꿈 해몽 링크를 복사했어요!'); });
+    $('#dream-back').addEventListener('click', function () {
+      resetDreamView();
+      try { history.replaceState(null, '', baseUrl() + '?tab=dream'); } catch (e) {}
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    setTimeout(function () {
+      var t = $('#dream-result');
+      if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return true;
+  }
+  function applyDreamFromUrl(params) {
+    var id = params.get('id');
+    if (id && DREAM_BY_ID[id]) { showDreamResult(id, 'shared_link'); return true; }
+    return false;
+  }
+
+  /* =========================================================
+     💘 연애·속마음 타로 (3장 스프레드)
+     ========================================================= */
+  var LOVE_MODES = ['mind', 'contact', 'newlove'];
+
+  function renderLoveModes() {
+    $('#love-modes').innerHTML = LOVE_MODES.map(function (k) {
+      var m = LD.MODES[k];
+      var on = k === state.love.mode;
+      return '<button type="button" class="love-mode-btn' + (on ? ' is-active' : '') + '" data-mode="' + k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' +
+        '<span class="lm-emoji" aria-hidden="true">' + m.emoji + '</span>' +
+        '<span class="lm-body"><b>' + esc(m.name) + '</b><small>' + esc(m.question) + '</small></span>' +
+        '<span class="lm-check" aria-hidden="true">✓</span></button>';
+    }).join('');
+  }
+  function syncLoveModeUI() {
+    $$('#love-modes .love-mode-btn').forEach(function (b) {
+      var on = b.getAttribute('data-mode') === state.love.mode;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    var m = LD.MODES[state.love.mode];
+    var g = $('#love-guide');
+    if (g) g.textContent = m.emoji + ' ' + m.name + ' — ' + m.hint;
+  }
+  function loveBoardFor(mode, nonce) {
+    var seed = hashStr('love|' + dateKeyToday() + '|' + mode + '|' + nonce);
+    var rng = makeRng(seed);
+    var deck = [];
+    for (var i = 0; i < TD.CARDS.length; i++) deck.push(i);
+    for (var j = deck.length - 1; j > 0; j--) {
+      var k = Math.floor(rng() * (j + 1));
+      var t = deck[j]; deck[j] = deck[k]; deck[k] = t;
+    }
+    var board = [];
+    for (var n = 0; n < 5; n++) board.push({ card: deck[n], rev: rng() < 0.34 });
+    return board;
+  }
+  function loveShareUrl() {
+    var r = state.love.result;
+    if (!r) return baseUrl() + '?tab=love&mode=' + state.love.mode;
+    var q = new URLSearchParams();
+    q.set('tab', 'love');
+    q.set('mode', r.mode);
+    q.set('c', r.cards.map(function (c) { return c.id + (c.rev ? 'r' : 'u'); }).join(','));
+    return baseUrl() + '?' + q.toString();
+  }
+  function loveShareText() {
+    var r = state.love.result;
+    if (!r) return '';
+    var m = LD.MODES[r.mode];
+    var names = r.cards.map(function (c) { return TD.CARDS[c.id].name + (c.rev ? '(역)' : ''); }).join(' · ');
+    return '💘 연애 타로 · ' + m.name + ' — ' + names + ' · ' + (r.gauge ? r.gauge.label + ' ' + r.gauge.value + '%' : '');
+  }
+  function loveCardsFromParam(s) {
+    if (!s) return null;
+    var parts = String(s).split(',');
+    if (parts.length !== 3) return null;
+    var out = [];
+    for (var i = 0; i < 3; i++) {
+      var mt = /^(\d{1,2})([ru])$/.exec(parts[i].trim());
+      if (!mt) return null;
+      var id = Number(mt[1]);
+      if (!(id >= 0 && id < TD.CARDS.length)) return null;
+      out.push({ id: id, rev: mt[2] === 'r' });
+    }
+    return out;
+  }
+  function resetLoveView() {
+    state.love.result = null;
+    state.love.picks = [];
+    state.love.picking = false;
+    var setup = $('#love-setup');
+    var bw = $('#love-board-wrap');
+    var res = $('#love-result');
+    if (setup) setup.hidden = false;
+    if (bw) bw.hidden = true;
+    if (res) { res.hidden = true; res.innerHTML = ''; }
+    syncLoveModeUI();
+    try { if (state.tab === 'love') history.replaceState(null, '', baseUrl() + '?tab=love&mode=' + state.love.mode); } catch (e) {}
+  }
+  function renderLovePickedRow() {
+    var m = LD.MODES[state.love.mode];
+    var host = $('#love-picked-row');
+    if (!host) return;
+    host.innerHTML = m.positions.map(function (p, i) {
+      var pk = state.love.picks[i];
+      var done = !!pk;
+      var card = pk ? TD.CARDS[pk.card] : null;
+      return '<div class="love-slot' + (done ? ' is-done' : '') + '">' +
+        '<span class="love-slot-num">' + (i + 1) + '</span>' +
+        '<span class="love-slot-body"><b>' + p.emoji + ' ' + esc(p.name) + '</b>' +
+        '<small>' + (done ? esc(card.name) + (pk.rev ? ' · 역방향' : ' · 정방향') : esc(p.hint)) + '</small></span>' +
+        '<span class="love-slot-state">' + (done ? '✓' : '대기') + '</span></div>';
+    }).join('');
+  }
+  function updateLovePickHint() {
+    var m = LD.MODES[state.love.mode];
+    var n = state.love.picks.length;
+    var el = $('#love-pick-hint');
+    if (!el) return;
+    if (n >= 3) el.textContent = m.emoji + ' ' + m.name + ' — 카드 3장을 모두 펼쳤어요!';
+    else el.textContent = '마음이 가는 카드 3장을 차례로 탭하세요 (' + (n + 1) + '/3 · ' + m.positions[n].emoji + ' ' + m.positions[n].name + ')';
+  }
+  function showLoveBoard() {
+    state.love.picks = [];
+    state.love.result = null;
+    state.love.picking = true;
+    var board = loveBoardFor(state.love.mode, state.love.nonce);
+    state.love.board = board;
+    var host = $('#love-board');
+    host.innerHTML = board.map(function (b, i) {
+      return '<button type="button" class="tcard" data-pos="' + i + '" aria-label="뒤집힌 연애 타로 카드 ' + (i + 1) + '">' +
+        '<span class="tcard-inner">' +
+        '<span class="tcard-face tcard-back"><span class="tb-star" aria-hidden="true">✦</span><span class="tb-moon" aria-hidden="true">☾</span></span>' +
+        '<span class="tcard-face tcard-front">' + tarotCardFaceHtml(b.card, b.rev) + '</span>' +
+        '</span><span class="tcard-pickno" aria-hidden="true"></span></button>';
+    }).join('');
+    host.classList.remove('is-picked');
+    $$('#love-board .tcard').forEach(function (btn, i) { btn.style.animationDelay = (i * 70) + 'ms'; });
+    $('#love-setup').hidden = true;
+    $('#love-result').hidden = true;
+    $('#love-result').innerHTML = '';
+    $('#love-board-wrap').hidden = false;
+    renderLovePickedRow();
+    updateLovePickHint();
+    try {
+      var q = new URLSearchParams();
+      q.set('tab', 'love');
+      q.set('mode', state.love.mode);
+      history.replaceState(null, '', location.pathname + '?' + q.toString());
+    } catch (e) {}
+  }
+  function onLoveBoardClick(ev) {
+    var btn = ev.target && ev.target.closest ? ev.target.closest('.tcard') : null;
+    if (!btn || !state.love.picking) return;
+    if (btn.classList.contains('is-flipped')) return;
+    if (state.love.picks.length >= 3) return;
+    var pos = Number(btn.getAttribute('data-pos'));
+    var b = state.love.board && state.love.board[pos];
+    if (!b) return;
+    var pickNo = state.love.picks.length + 1;
+    state.love.picks.push({ pos: pos, card: b.card, rev: b.rev });
+    btn.classList.add('is-flipped');
+    btn.classList.add('is-picked');
+    var no = btn.querySelector('.tcard-pickno');
+    if (no) no.textContent = String(pickNo);
+    renderLovePickedRow();
+    updateLovePickHint();
+    if (state.love.picks.length === 3) {
+      state.love.picking = false;
+      $('#love-board').classList.add('is-picked');
+      var mode = state.love.mode;
+      var picks = state.love.picks.slice();
+      setTimeout(function () { showLoveResult(mode, picks, 'tap'); }, 780);
+    }
+  }
+  function loveGaugeFor(mode, cards) {
+    var sum = 0;
+    cards.forEach(function (c) {
+      var w = LD.WEIGHTS[c.id] || [0, 0];
+      sum += c.rev ? w[1] : w[0];
+    });
+    var key = cards.map(function (c) { return c.id + (c.rev ? 'r' : 'u'); }).join(',');
+    var jitter = (hashStr('lg|' + mode + '|' + key) % 5) - 2;
+    var value = clamp(Math.round(66 + sum * 0.55 + jitter), 30, 98);
+    var bands = LD.MODES[mode].bands;
+    var band = bands[bands.length - 1];
+    for (var i = 0; i < bands.length; i++) {
+      if (value >= bands[i].min) { band = bands[i]; break; }
+    }
+    return { value: value, band: band };
+  }
+  function loveFrameText(mode, idx, card, rev) {
+    var R = rev ? card.rev : card.up;
+    var frames = LD.FRAMES[mode][idx][rev ? 'rev' : 'up'];
+    var key = 'lt|' + mode + '|' + idx + '|' + card.id + '|' + (rev ? 'r' : 'u');
+    var tpl = frames[hashStr(key) % frames.length];
+    var kw1 = R.kw[0], kw2 = R.kw[1] || R.kw[0];
+    var out = tpl.replace(/\{name\}/g, card.name).replace(/\{kw2\}/g, kw2);
+    out = out.replace(/\{kw1\}’이에요/g, kw1 + '’' + josa(kw1, '이에요', '예요'));
+    out = out.replace(/\{kw2\}’로/g, kw2 + '’' + josa(kw2, '으로', '로'));
+    out = out.replace(/\{kw1\}’을/g, kw1 + '’' + josa(kw1, '을', '를'));
+    return out.replace(/\{kw1\}/g, kw1);
+  }
+  function showLoveResult(mode, cards, source) {
+    if (!LD.MODES[mode]) mode = 'mind';
+    if (!cards || cards.length !== 3) return false;
+    cards = cards.map(function (c) {
+      var id = Number(c.id || c.card);
+      if (!(id >= 0 && id < TD.CARDS.length)) id = 0;
+      return { id: id, rev: !!c.rev };
+    });
+    var m = LD.MODES[mode];
+    var gauge = loveGaugeFor(mode, cards);
+    var band = gauge.band;
+    var primary = TD.CARDS[cards[0].id];
+    var el = ELEMENTS[primary.element];
+    var items = itemsFor(primary.element);
+    var otherEls = EL_ORDER.filter(function (k) { return k !== primary.element; });
+    state.love.mode = mode;
+    state.love.picking = false;
+    state.love.result = { mode: mode, cards: cards.slice(), gauge: { value: gauge.value, label: m.gaugeLabel, band: band.name } };
+    $('#love-setup').hidden = true;
+    $('#love-board-wrap').hidden = true;
+    var host = $('#love-result');
+    host.hidden = false;
+    var shareUrl = loveShareUrl();
+    var shareText = loveShareText();
+    var keyStr = cards.map(function (c) { return c.id + (c.rev ? 'r' : 'u'); }).join(',');
+    var tipIdx = hashStr('ltip|' + mode + '|' + keyStr) % m.tips.length;
+    var tip = m.tips[tipIdx];
+    var seed = hashStr('ls|' + mode + '|' + keyStr);
+    var closing = m.closings[seed % m.closings.length];
+    var c0 = TD.CARDS[cards[0].id], c1 = TD.CARDS[cards[1].id], c2 = TD.CARDS[cards[2].id];
+    var k0 = (cards[0].rev ? c0.rev : c0.up).kw[0];
+    var k1 = (cards[1].rev ? c1.rev : c1.up).kw[0];
+    var k2 = (cards[2].rev ? c2.rev : c2.up).kw[0];
+    var summary = '세 장의 카드를 한 줄로 이으면 — ' + m.positions[0].name + '은 『' + c0.name + '』의 ‘' + k0 + '’에서 시작해, 『' + c1.name + '』의 ‘' + k1 + '’' + josa(k1, '을', '를') + ' 지나, 『' + c2.name + '』의 ‘' + k2 + '’' + josa(k2, '으로', '로') + ' 이어져요. ' + closing;
+    var gaugeCls = gauge.value >= 80 ? 'is-high' : (gauge.value >= 55 ? 'is-mid' : 'is-low');
+
+    var extrasHtml = '';
+    if (mode === 'contact') {
+      extrasHtml = '<div class="love-gauge-extra">' +
+        '<div class="lucky-item"><span>📱 예상 연락 시점</span><b>' + esc(band.timing) + '</b></div>' +
+        '<div class="lucky-item"><span>지금의 흐름</span><b>' + esc(band.name) + '</b></div></div>';
+    } else if (mode === 'newlove') {
+      extrasHtml = '<div class="love-gauge-extra">' +
+        '<div class="lucky-item"><span>📅 예상 시기</span><b>' + esc(LD.PERIOD[primary.element]) + ' · ' + esc(band.timing) + '</b></div>' +
+        '<div class="lucky-item"><span>💫 인연 유형</span><b>' + esc(LD.PERSON[primary.id]) + '</b></div></div>';
+    } else {
+      extrasHtml = '<div class="love-gauge-extra">' +
+        '<div class="lucky-item"><span>💗 마음의 상태</span><b>' + esc(band.name) + '</b></div>' +
+        '<div class="lucky-item"><span>🃏 대표 카드</span><b>' + esc(primary.name) + (cards[0].rev ? ' · 역방향' : ' · 정방향') + '</b></div></div>';
+    }
+
+    var miniCardsHtml = cards.map(function (c, i) {
+      var card = TD.CARDS[c.id];
+      return '<div class="love-mini-card"><div class="love-mini-face">' + tarotCardFaceHtml(c.id, c.rev) + '</div>' +
+        '<span class="love-mini-pos"><b>' + (i + 1) + '</b> ' + m.positions[i].emoji + ' ' + esc(m.positions[i].name) + '</span></div>';
+    }).join('');
+
+    var readsHtml = cards.map(function (c, i) {
+      var card = TD.CARDS[c.id];
+      var R = c.rev ? card.rev : card.up;
+      var p = m.positions[i];
+      var kws = R.kw.map(function (k) { return '<span class="kw-chip">' + esc(k) + '</span>'; }).join('');
+      return '<article class="love-read-card">' +
+        '<div class="love-read-head">' +
+        '<div class="love-read-face">' + tarotCardFaceHtml(c.id, c.rev) + '</div>' +
+        '<div class="love-read-meta">' +
+        '<span class="love-read-pos">' + (i + 1) + ' · ' + p.emoji + ' ' + esc(p.name) + '</span>' +
+        '<h4 class="love-read-name">' + esc(card.name) + ' <small>' + (c.rev ? '역방향' : '정방향') + '</small></h4>' +
+        '<div class="tkw-row">' + kws + '</div>' +
+        '</div></div>' +
+        '<p class="love-read-frame">' + esc(loveFrameText(mode, i, card, c.rev)) + '</p>' +
+        '<p class="love-read-love"><span aria-hidden="true">💌</span> ' + esc(R.love) + '</p>' +
+        '</article>';
+    }).join('');
+
+    var html = '' +
+      '<div class="tarot-hero love-hero">' +
+      '<p class="tarot-kicker">💘 연애 타로 · ' + m.emoji + ' ' + esc(m.name) + '</p>' +
+      '<h2 class="love-q">' + esc(m.question) + '</h2>' +
+      '<div class="love-mini-row">' + miniCardsHtml + '</div>' +
+      '</div>' +
+
+      '<section class="card sec" aria-label="연애 타이밍 게이지">' +
+      '<div class="sec-head"><span class="sec-num">1</span><h3 class="sec-title">' + m.gaugeEmoji + ' ' + esc(m.gaugeLabel) + ' · 타이밍</h3></div>' +
+      '<div class="love-gauge-box ' + gaugeCls + '">' +
+      '<div class="love-gauge-top"><span class="love-gauge-label">' + m.gaugeEmoji + ' ' + esc(m.gaugeLabel) + '</span>' +
+      '<span class="love-gauge-val">' + gauge.value + '<small>%</small></span></div>' +
+      '<div class="love-gauge-track" role="img" aria-label="' + esc(m.gaugeLabel) + ' ' + gauge.value + '퍼센트"><div class="love-gauge-fill" style="width:' + gauge.value + '%"></div><span class="love-gauge-mark" style="left:' + gauge.value + '%"></span></div>' +
+      '<div class="love-gauge-band"><span class="love-band-badge">' + esc(band.name) + '</span></div>' +
+      '<p class="love-gauge-line">' + esc(band.line) + '</p>' +
+      extrasHtml +
+      '</div></section>' +
+
+      '<section class="card sec" aria-label="카드 3장 상세 해석">' +
+      '<div class="sec-head"><span class="sec-num">2</span><h3 class="sec-title">카드 3장 상세 해석</h3></div>' +
+      '<div class="love-read-list">' + readsHtml + '</div></section>' +
+
+      '<section class="card sec" aria-label="종합 연애 리딩과 오늘의 행동 팁">' +
+      '<div class="sec-head"><span class="sec-num">3</span><h3 class="sec-title">종합 연애 리딩 · 오늘의 행동 팁</h3></div>' +
+      '<p class="love-summary">' + esc(summary) + '</p>' +
+      '<div class="dream-tip-box love-tip-box"><span class="avoid-icon" aria-hidden="true">💘</span><div><b>오늘의 연애 행동 팁</b><p>' + esc(tip) + '</p></div></div></section>' +
+
+      '<section class="card sec" aria-label="연애 매력 아이템">' +
+      '<div class="sec-head"><span class="sec-num">4</span><h3 class="sec-title">💘 연애 매력 아이템 — ' + el.icon + ' ' + el.name + '(' + el.hanja + ') 기운</h3></div>' +
+      '<p class="items-note">' + esc(m.itemLine) + ' 이 연애 리딩에는 <b>' + el.name + '(' + el.hanja + ')</b> 기운이 어울려요. ' + esc(el.itemWhy) + ' 오늘은 ' + esc(el.luckColor) + ' 소품도 잘 맞아요.</p>' +
+      '<div class="items-list">' + items.map(itemCardHtml).join('') + '</div>' +
+      '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:800;font-size:14px;color:#8f2718;min-height:44px;display:flex;align-items:center">다른 기운 아이템도 함께 보기 (' + otherEls.length + '가지 기운)</summary>' +
+      '<div class="items-list" style="margin-top:10px">' + otherEls.map(function (k) { return itemsFor(k).map(itemCardHtml).join(''); }).join('') + '</div></details>' +
+      '<div class="disclosure-box">' + FD.DISCLOSURE + '<br>가격·리뷰 수는 2026.12.26 기준이며 실제 가격은 변동될 수 있습니다.</div></section>' +
+
+      '<section class="card sec" aria-label="결과 공유">' +
+      '<div class="sec-head"><span class="sec-num">5</span><h3 class="sec-title">결과 공유 · 다시 뽑기</h3></div>' +
+      '<div class="share-col">' +
+      '<button type="button" class="btn btn-primary" id="love-share">🔗 이 연애 타로 공유하기</button>' +
+      '<button type="button" class="btn btn-ghost" id="love-copy">📋 링크 복사</button>' +
+      '<button type="button" class="btn btn-ghost" id="love-again">🔄 다른 카드 뽑기</button>' +
+      '<button type="button" class="btn btn-ghost" id="love-mode-change">🎯 상황 바꾸기</button>' +
+      '</div>' +
+      '<div class="url-box" id="love-url-box">' + esc(shareUrl) + '</div></section>' +
+
+      '<p class="hint" style="margin-top:16px;color:#a99680">연애 타로는 재미와 참고용이에요. 사랑의 주인공은 언제나 나! 💘</p>';
+
+    host.innerHTML = html;
+    try { history.replaceState(null, '', shareUrl); } catch (e) {}
+    var names = cards.map(function (c) { return TD.CARDS[c.id].name; });
+    gaEvent('love_tarot_result', {
+      love_mode: mode,
+      card_name: names.join(', '),
+      card_ids: cards.map(function (c) { return c.id; }).join(','),
+      orientations: cards.map(function (c) { return c.rev ? 'reversed' : 'upright'; }).join(','),
+      gauge_value: gauge.value,
+      gauge_label: m.gaugeLabel,
+      element: el.name,
+      source: source || 'tap'
+    });
+    $('#love-share').addEventListener('click', function () { shareResult(shareText, shareUrl); });
+    $('#love-copy').addEventListener('click', function () { copyText(shareUrl); toast('연애 타로 결과 링크를 복사했어요!'); });
+    $('#love-again').addEventListener('click', function () {
+      state.love.nonce++;
+      showLoveBoard();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    $('#love-mode-change').addEventListener('click', function () {
+      resetLoveView();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    setTimeout(function () {
+      var t = $('#love-result');
+      if (t && t.scrollIntoView) t.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return true;
+  }
+  function applyLoveFromUrl(params) {
+    var mode = LD.MODES[params.get('mode')] ? params.get('mode') : 'mind';
+    state.love.mode = mode;
+    syncLoveModeUI();
+    var cards = loveCardsFromParam(params.get('c'));
+    if (!cards) { resetLoveView(); return false; }
+    return showLoveResult(mode, cards, 'shared_link');
+  }
+
   /* ---------------- Tabs / Router ---------------- */
-  var ALL_TABS = ['fortune', 'quiz', 'tarot', 'compat', 'cookie'];
+  var ALL_TABS = ['fortune', 'quiz', 'tarot', 'compat', 'cookie', 'dream', 'love'];
   var TAB_PARAMS = {
     fortune: ['tab', 'd', 'c', 'l', 't', 'g', 'n'],
     quiz: ['tab', 'q', 'ref'],
     tarot: ['tab', 'card', 'or', 'topic'],
     compat: ['tab', 'a', 'ac', 'al', 'b', 'bc', 'bl', 'r', 'an', 'bn'],
-    cookie: ['tab', 's']
+    cookie: ['tab', 's'],
+    dream: ['tab', 'id'],
+    love: ['tab', 'mode', 'c']
   };
 
   function setTab(tab, skipUrl) {
@@ -2198,6 +2725,16 @@
       }
       return;
     }
+    if (tab === 'dream') {
+      setTab('dream', true);
+      if (!applyDreamFromUrl(params)) resetDreamView();
+      return;
+    }
+    if (tab === 'love') {
+      setTab('love', true);
+      if (!applyLoveFromUrl(params)) { /* resetLoveView already called inside */ }
+      return;
+    }
     if (tab === 'fortune' || params.get('d')) {
       setTab('fortune', true);
       if (params.get('d')) applyFortuneFromUrl(params);
@@ -2216,6 +2753,8 @@
           if (t === 'tarot' && state.tarot.result) history.replaceState(null, '', tarotShareUrl());
           else if (t === 'compat' && state.compat.result) history.replaceState(null, '', compatShareUrl());
           else if (t === 'cookie' && state.cookie.seed !== null) history.replaceState(null, '', cookieShareUrl());
+          else if (t === 'dream' && state.dream.id) history.replaceState(null, '', dreamShareUrl(state.dream.id));
+          else if (t === 'love' && state.love.result) history.replaceState(null, '', loveShareUrl());
         } catch (e) {}
       });
     });
@@ -2238,6 +2777,60 @@
     /* 포춘쿠키 */
     $('#cookie-btn').addEventListener('click', function () { openCookie(cookieSeedFor(state.cookie.nonce), 'open'); });
     $('#cookie-open').addEventListener('click', function () { openCookie(cookieSeedFor(state.cookie.nonce), 'open'); });
+
+    /* 꿈해몽 사전 */
+    initDreamIndex();
+    renderDreamControls();
+    renderDreamList();
+    syncDreamUI();
+    $('#dream-q').addEventListener('input', function () {
+      state.dream.query = this.value;
+      syncDreamUI();
+      renderDreamList();
+    });
+    $('#dream-clear').addEventListener('click', function () {
+      state.dream.query = '';
+      $('#dream-q').value = '';
+      syncDreamUI();
+      renderDreamList();
+      $('#dream-q').focus();
+    });
+    $('#dream-popular').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.dream-chip') : null;
+      if (!b) return;
+      var id = b.getAttribute('data-id');
+      if (!DREAM_BY_ID[id]) return;
+      showDreamResult(id, 'chip');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+    $('#dream-cats').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.cat-btn') : null;
+      if (!b) return;
+      state.dream.cat = b.getAttribute('data-cat');
+      syncDreamUI();
+      renderDreamList();
+    });
+    $('#dream-list').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.dream-item') : null;
+      if (!b) return;
+      showDreamResult(b.getAttribute('data-id'), state.dream.query ? 'search' : 'list');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+
+    /* 연애·속마음 타로 */
+    renderLoveModes();
+    syncLoveModeUI();
+    $('#love-modes').addEventListener('click', function (ev) {
+      var b = ev.target && ev.target.closest ? ev.target.closest('.love-mode-btn') : null;
+      if (!b) return;
+      state.love.mode = b.getAttribute('data-mode');
+      syncLoveModeUI();
+    });
+    $('#love-shuffle').addEventListener('click', function () {
+      state.love.nonce = 0;
+      showLoveBoard();
+    });
+    $('#love-board').addEventListener('click', onLoveBoardClick);
 
     $('#modal-close').addEventListener('click', closeCardModal);
     $('#card-modal').addEventListener('click', function (e) { if (e.target && e.target.getAttribute && e.target.getAttribute('data-modal-close')) closeCardModal(); });

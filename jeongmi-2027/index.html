@@ -11,11 +11,11 @@
   </script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>2027 정미년 신년운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키</title>
-  <meta name="description" content="2027 정미년(붉은 양의 해) 신년운세와 생존 본능 성향 테스트, 오늘의 타로, 두 사람의 사주 궁합, 황금 포춘쿠키까지 — 5가지 무료 운세·테스트. 생년월일만 넣으면 사주팔자·오행을 직접 계산하고 오늘의 개운템도 추천해 드립니다. 무료 · 로그인 없음.">
+  <title>2027 정미년 신년운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키 · 꿈해몽 · 연애 타로</title>
+  <meta name="description" content="2027 정미년(붉은 양의 해) 신년운세와 생존 본능 성향 테스트, 오늘의 타로, 두 사람의 사주 궁합, 황금 포춘쿠키, 꿈해몽 사전, 연애·속마음 타로까지 — 7가지 무료 운세·테스트. 생년월일만 넣으면 사주팔자·오행을 직접 계산하고 오늘의 개운템도 추천해 드립니다. 무료 · 로그인 없음.">
   <meta name="theme-color" content="#17110e">
-  <meta property="og:title" content="2027 정미년 신년운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키">
-  <meta property="og:description" content="붉은 양의 해, 내 사주에 부족한 기운과 2027년 개운템 찾기. 성향 테스트, 오늘의 타로 한 장, 두 사람 사주 궁합, 포춘쿠키까지 5가지 무료 운세·테스트!">
+  <meta property="og:title" content="2027 정미년 신년운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키 · 꿈해몽 · 연애 타로">
+  <meta property="og:description" content="붉은 양의 해, 내 사주에 부족한 기운과 2027년 개운템 찾기. 성향 테스트, 오늘의 타로, 두 사람 사주 궁합, 포춘쿠키, 꿈해몽 사전, 연애·속마음 타로까지 7가지 무료 운세·테스트!">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c8402c'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' fill='%23fff7e8' font-family='serif'%3E%E7%BE%8A%3C/text%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -36,7 +36,7 @@
     <div class="topbar-inner">
       <a class="brand" href="./" aria-label="2027 정미년 운세 홈">
         <span class="brand-mark" aria-hidden="true">羊</span>
-        <span class="brand-text">2027 정미년<small>운세 · 테스트 5종</small></span>
+        <span class="brand-text">2027 정미년<small>운세 · 테스트 7종</small></span>
       </a>
     </div>
     <nav class="tabs" role="tablist" aria-label="메뉴">
@@ -45,6 +45,8 @@
       <button class="tab" id="tab-tarot" role="tab" aria-selected="false" aria-controls="view-tarot" data-tab="tarot">🃏 오늘의 타로</button>
       <button class="tab" id="tab-compat" role="tab" aria-selected="false" aria-controls="view-compat" data-tab="compat">💞 사주 궁합</button>
       <button class="tab" id="tab-cookie" role="tab" aria-selected="false" aria-controls="view-cookie" data-tab="cookie">🥠 포춘쿠키</button>
+      <button class="tab" id="tab-dream" role="tab" aria-selected="false" aria-controls="view-dream" data-tab="dream">💭 꿈해몽</button>
+      <button class="tab" id="tab-love" role="tab" aria-selected="false" aria-controls="view-love" data-tab="love">💘 연애 타로</button>
     </nav>
   </header>
 
@@ -296,13 +298,69 @@
 
       <div id="cookie-result" hidden></div>
     </section>
+
+    <!-- ============ 꿈해몽 사전 ============ -->
+    <section id="view-dream" class="view" role="tabpanel" aria-labelledby="tab-dream" hidden>
+      <div class="hero">
+        <p class="eyebrow">꿈해몽 사전 · 한국식 해몽 90종</p>
+        <h1>어젯밤 그 꿈,<br><em>무슨 뜻</em>일까요?</h1>
+        <p class="hero-sub">돼지·뱀·이빨·쫓기는 꿈까지 — 검색하거나 인기 꿈을 눌러<br>한국식 해몽과 오늘의 행동 팁, 개운템을 확인해 보세요.</p>
+        <div class="hero-badges"><span>무료</span><span>90가지 꿈 풀이</span><span>로그인 없음</span></div>
+      </div>
+
+      <div class="card dream-search-card" id="dream-search-card">
+        <h2 class="card-title">꿈 키워드 검색</h2>
+        <div class="search-box">
+          <span class="search-ico" aria-hidden="true">🔍</span>
+          <input id="dream-q" type="search" placeholder="예: 돼지, 이빨, 쫓기는, 하늘" autocomplete="off" enterkeyhint="search" aria-label="꿈 키워드 검색">
+          <button type="button" class="search-clear" id="dream-clear" aria-label="검색어 지우기" hidden>✕</button>
+        </div>
+
+        <p class="chips-label">인기 꿈 TOP</p>
+        <div class="dream-chips" id="dream-popular" role="group" aria-label="인기 꿈"></div>
+
+        <p class="chips-label">카테고리</p>
+        <div class="dream-cats" id="dream-cats" role="group" aria-label="꿈 카테고리"></div>
+
+        <p class="dream-count" id="dream-count" aria-live="polite"></p>
+        <div class="dream-list" id="dream-list" role="list"></div>
+      </div>
+
+      <div id="dream-result" hidden></div>
+    </section>
+
+    <!-- ============ 연애·속마음 타로 ============ -->
+    <section id="view-love" class="view" role="tabpanel" aria-labelledby="tab-love" hidden>
+      <div class="hero">
+        <p class="eyebrow">연애 특화 타로 · 3장 스프레드</p>
+        <h1>그 사람의 <em>속마음</em>,<br>카드로 읽어 볼까요?</h1>
+        <p class="hero-sub">상대 속마음 · 연락·재회운 · 2027 새 인연 중<br>궁금한 상황을 고르고 카드 3장을 펼쳐 보세요.</p>
+        <div class="hero-badges"><span>무료</span><span>3장 스프레드</span><span>로그인 없음</span></div>
+      </div>
+
+      <div class="card love-setup" id="love-setup">
+        <h2 class="card-title">어떤 게 궁금하세요?</h2>
+        <div class="love-modes" id="love-modes" role="group" aria-label="연애 타로 상황 선택"></div>
+        <p class="tarot-guide" id="love-guide"></p>
+        <button class="btn btn-primary btn-block" type="button" id="love-shuffle">카드 섞어 펼치기 💘</button>
+        <p class="hint">카드는 매일 같은 날에는 같은 배열로 펼쳐져요. 재미와 참고용입니다.</p>
+      </div>
+
+      <div id="love-board-wrap" hidden>
+        <p class="tarot-pick-hint" id="love-pick-hint">마음이 가는 카드 3장을 차례로 탭하세요</p>
+        <div class="tarot-board love-board" id="love-board" role="group" aria-label="뒤집힌 연애 타로 카드 5장"></div>
+        <div class="love-picked-row" id="love-picked-row"></div>
+      </div>
+
+      <div id="love-result" hidden></div>
+    </section>
   </main>
 
   <footer class="site-footer">
     <p class="disclosure">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
     <p class="footer-note">가격·리뷰 수는 2026년 12월 26일 확인값이며 실제 가격은 변동될 수 있습니다.</p>
-    <p class="footer-note">운세·타로·궁합·테스트 결과는 전통 역법과 재미 요소를 바탕으로 한 참고용 콘텐츠입니다.</p>
-    <p class="footer-copy">2027 정미년 운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키</p>
+    <p class="footer-note">운세·타로·궁합·테스트·꿈해몽 결과는 전통 역법과 재미 요소를 바탕으로 한 참고용 콘텐츠입니다.</p>
+    <p class="footer-copy">2027 정미년 운세 · 성향테스트 · 타로 · 사주 궁합 · 포춘쿠키 · 꿈해몽 · 연애 타로</p>
   </footer>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
@@ -329,6 +387,8 @@
   <script src="data/tarot_data.js"></script>
   <script src="data/compat_data.js"></script>
   <script src="data/cookie_data.js"></script>
+  <script src="data/dream_data.js"></script>
+  <script src="data/love_data.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
