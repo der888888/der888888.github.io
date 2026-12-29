@@ -1,11 +1,11 @@
-# 🔮 2027 정미년 운세 · 테스트 5종 (정적 웹서비스)
+# 🔮 2027 정미년 운세 · 테스트 7종 (정적 웹서비스)
 
 서버비·API비 **0원**으로 운영하는 정적 사이트 (GitHub Pages 배포용).
 브라우저에서 사주팔자·오행·월운·궁합을 자체 로직으로 계산하고, 결과 하단에 쿠팡 파트너스 개운템을 배치합니다.
 
-**메뉴 5종** (상단 탭): ① 🔮 신년운세 (`?tab=fortune`) ② 🎯 성향테스트 (`?tab=quiz`) ③ 🃏 오늘의 타로 (`?tab=tarot`) ④ 💞 사주 궁합 (`?tab=compat`) ⑤ 🥠 포춘쿠키 (`?tab=cookie`)
+**메뉴 7종** (상단 탭): ① 🔮 신년운세 (`?tab=fortune`) ② 🎯 성향테스트 (`?tab=quiz`) ③ 🃏 오늘의 타로 (`?tab=tarot`) ④ 💞 사주 궁합 (`?tab=compat`) ⑤ 🥠 포춘쿠키 (`?tab=cookie`) ⑥ 💭 꿈해몽 사전 (`?tab=dream`) ⑦ 💘 연애·속마음 타로 (`?tab=love`)
 
-- 작성일: 2026-12-26 · 5종 확장: 2026-12-28
+- 작성일: 2026-12-26 · 5종 확장: 2026-12-28 · 7종 확장(꿈해몽·연애 타로): 2026-12-29
 - 상태: **배포 완료 — https://der888888.github.io/jeongmi-2027/ (GitHub Pages, `der888888/der888888.github.io` 저장소의 `jeongmi-2027/` 폴더) · 쿠팡 파트너스 웹사이트 목록 등록·스크린샷 첨부 완료 (2026-12-26)**
 
 ---
@@ -14,15 +14,17 @@
 
 ```
 work/web_fortune/
-├── index.html                       # 진입 페이지 (5개 탭, 결과 카드 모달)
-├── styles.css                       # 모바일 퍼스트(375~480px) 다크/크림 모던 오리엔탈 스타일 (5탭 3+2 그리드, 타로 카드 뒤집기, 포춘쿠키 갈라짐 애니메이션)
-├── app.js                           # 사주 계산·운세 생성·퀴즈·타로·궁합·포춘쿠키·공유·Canvas 카드 렌더링
+├── index.html                       # 진입 페이지 (7개 탭, 결과 카드 모달)
+├── styles.css                       # 모바일 퍼스트(375~480px) 다크/크림 모던 오리엔탈 스타일 (7탭 4+3 그리드, 타로 카드 뒤집기, 포춘쿠키 갈라짐 애니메이션)
+├── app.js                           # 사주 계산·운세 생성·퀴즈·타로·궁합·포춘쿠키·꿈해몽·연애 타로·공유·Canvas 카드 렌더링
 ├── data/
 │   ├── fortune_data.js              # 오행·천간지지·십신·2027 월운·문구·쿠팡 개운템 12종
 │   ├── quiz_data.js                 # 성향 테스트 8문항·8유형·궁합 문구
 │   ├── tarot_data.js                # 오늘의 타로: 주제 5종 + 메이저 아르카나 22장(정·역방향 리딩)
 │   ├── compat_data.js               # 사주 궁합: 관계 4종·띠 궁합·일간 케미·등급·2027 조언 풀
-│   └── cookie_data.js               # 포춘쿠키: 한 줄 예언 36종·행운의 색/방향/시간대 풀
+│   ├── cookie_data.js               # 포춘쿠키: 한 줄 예언 36종·행운의 색/방향/시간대 풀
+│   ├── dream_data.js                # 꿈해몽 사전: 한국식 해몽 90종·카테고리 4종·인기 꿈 12칩·오행별 숙면 팁
+│   └── love_data.js                 # 연애·속마음 타로: 상황 3종·자리별 해석 틀·카드별 연애 가중치/인연 유형·게이지 밴드·행동 팁
 ├── vendor/
 │   ├── korean-lunar-calendar.min.js # 음력↔양력 (KARI 기준, MIT, 17KB) — index.html에서 로드
 │   └── korean-lunar-calendar.LICENSE
@@ -97,7 +99,27 @@ python3 -m http.server 8765 --directory work/web_fortune
 - 시드 기반(날짜+뽑기 횟수)으로 같은 링크는 같은 결과 복원. '다시 뽑기'는 새 시드로 다시 갈라짐
 - 공유 링크: `?tab=cookie&s=<seed>` / GA4: `cookie_result` (`fortune_idx`, `element`, `lucky_color`, `lucky_dir`, `lucky_time`, `seed`, `source`)
 
-### F. 공유·저장
+### F. 꿈해몽 사전 탭 (`?tab=dream`)
+- 한국식 해몽 **90종** (`data/dream_data.js`): 동물 26 · 재물/길몽 16 · 심리/일상 27 · 자연/인물 21
+  - 침 종목마다 `길몽` / `주의(흉몽)` / `평몽` 등급, 한 줄 핵심 해석, 상세 풀이, 재물·연애·컨디션 방향, 오늘의 행동 팁, 어울리는 오행 기운(element)을 수록
+  - 검색용 키워드·관련어(`keys`)를 함께 수록해 제목에 없는 말（예: '전남친', '치아', '이사가는 꿈'）도 매칭
+- 탐색 UI: 실시간 검색창(키워드·관련어·공백 무시 매칭, 검색어 지우기), 인기 꿈 TOP 칩 12종(돼지·뱀·이빨·똥·돈·쫓기는 꿈·불·조상·하늘을 나는 꿈·임신·물·전 애인 — 누르면 바로 해당 해몽으로 이동), 카테고리 필터(전체 · 재물/길몽 · 동물 · 심리/일상 · 자연/인물), 결과 수 표시
+- 결과 카드: 등급 배지 히어로 → 상세 풀이 → 재물·연애·컨디션 → 오늘의 행동 팁 → 개운템·숙면템(오행별 숙면 팁 + 기존 쿠팡 파트너스 12종 + 다른 기운 접기 + 대가성 문구) → 공유·다른 꿈 찾기
+- 공유 링크: `?tab=dream&id=<dream_id>` (예: `?tab=dream&id=pig`) — 열면 결과가 바로 복원
+- GA4: `dream_result` (`dream_id`, `dream_title`, `dream_grade`, `dream_grade_key`, `dream_category`, `element`, `source`: `list`/`search`/`chip`/`shared_link`)
+
+### G. 연애·속마음 타로 탭 (`?tab=love`)
+- 오늘의 타로(`?tab=tarot`)와 달리 **연애 특화 3장 스프레드**: 상황 3종 중 선택
+  - 💬 상대 속마음 — 지금 상대의 마음 · 숨은 장애물 · 다가가는 조언
+  - 📱 연락·재회운 — 지금 연락의 흐름 · 재회를 막는 것 · 연락·재회의 열쇠
+  - ✨ 2027 새 인연 — 다가올 인연의 기운 · 인연을 늦추는 것 · 인연을 부르는 행동
+- "카드 섞어 펼치기" → 뒤집힌 카드 5장 중 **3장을 차례로 탭** → 3D 뒤집기 애니메이션 + 선택 번호·자리 슬롯(대기/✓) → 결과
+  (메이저 아르카나 22장 재사용, 날짜+상황+회차 시드로 매일 같은 배열, 카드별 정·역방향)
+- 결과: 3장 미니 카드 히어로 → **호감도/연락 타이밍 게이지**(호감도 · 연락 가능성+예상 연락 시점 · 인연 도래 지수+예상 시기·인연 유형) → 카드 3장 상세 해석(자리별 해석 틀 + 카드 키워드 + 연애 메시지) → 종합 연애 리딩 + 오늘의 연애 행동 팁 → 연애 매력 아이템(오행 개운템 12종 + 다른 기운 접기 + 대가성 문구) → 공유·다른 카드 뽑기·상황 바꾸기
+- 공유 링크: `?tab=love&mode=mind|contact|newlove&c=<카드><u|r>,<카드><u|r>,<카드><u|r>` (예: `?tab=love&mode=mind&c=6u,5r,14u`)
+- GA4: `love_tarot_result` (`love_mode`, `card_name`, `card_ids`, `orientations`, `gauge_value`, `gauge_label`, `element`, `source`)
+
+### H. 공유·저장
 - 결과 카드 PNG 저장: 외부 라이브러리 없이 **Canvas 2D 직접 렌더링** (900×1200)
   - 신년운세 카드: 점수 링·키워드·오행 막대·부족 기운·개운템 2개·사이트 주소·대가성 문구
   - 테스트 카드: 이모지·유형명·태그라인·축 칩·키워드·2027 한 줄·궁합 코드·사이트 주소
@@ -108,8 +130,10 @@ python3 -m http.server 8765 --directory work/web_fortune
   - 타로: `?tab=tarot&card=0~21&or=u|r&topic=all|love|money|work|today`
   - 궁합: `?tab=compat&a=YYYYMMDD&ac=s|l&al=1&b=YYYYMMDD&bc=s|l&bl=1&r=lover|crush|friend|coworker&an=이름&bn=이름`
   - 포춘쿠키: `?tab=cookie&s=<seed>`
+  - 꿈해몽: `?tab=dream&id=<dream_id>`
+  - 연애 타로: `?tab=love&mode=mind|contact|newlove&c=<카드><u|r>,<카드><u|r>,<카드><u|r>`
 - 탭을 바꾸면 현재 탭에 속하지 않는 URL 파라미터는 자동 정리
-- GA4 이벤트: `page_view` · `fortune_result` · `test_result` · `tarot_result` · `compat_result` · `cookie_result` · `coupang_click`(`link_placement`: fortune/quiz/tarot/compat/cookie)
+- GA4 이벤트: `page_view` · `fortune_result` · `test_result` · `tarot_result` · `compat_result` · `cookie_result` · `dream_result` · `love_tarot_result` · `coupang_click`(`link_placement`: fortune/quiz/tarot/compat/cookie/dream/love)
 - 카카오톡·SNS 공유: Web Share API(`navigator.share`, 모바일에서 카카오톡 등 공유 시트) 사용, 미지원 브라우저는 링크 복사 + 토스트 안내
 - URL로 열면 결과가 자동 복원됨(운세는 폼에 입력값까지 채워짐)
 
@@ -141,7 +165,7 @@ python3 -m http.server 8765 --directory work/web_fortune
 ### 대가성 문구 (필수, 모두 반영됨)
 > 이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.
 
-표시 위치: ① 사이트 푸터 ② 운세 결과 개운템 섹션 하단 ③ 테스트 결과 취향 아이템 섹션 하단 ④ 타로·궁합·포춘쿠키 결과의 개운템 섹션 하단 ⑤ 결과 카드 PNG 하단(운세 카드) — `data/fortune_data.js`의 `DISCLOSURE` 상수 한 곳에서 관리. 신규 메뉴 개운템 카드도 같은 `itemCardHtml()`을 써서 `rel="sponsored noopener noreferrer"`가 붙는다.
+표시 위치: ① 사이트 푸터 ② 운세 결과 개운템 섹션 하단 ③ 테스트 결과 취향 아이템 섹션 하단 ④ 타로·궁합·포춘쿠키 결과의 개운템 섹션 하단 ⑤ 꿈해몽·연애 타로 결과의 개운템/매력 아이템 섹션 하단 ⑥ 결과 카드 PNG 하단(운세 카드) — `data/fortune_data.js`의 `DISCLOSURE` 상수 한 곳에서 관리. 신규 메뉴 개운템 카드도 같은 `itemCardHtml()`을 써서 `rel="sponsored noopener noreferrer"`가 붙는다.
 
 ---
 
@@ -188,6 +212,37 @@ python3 -m http.server 8765 --directory work/web_fortune
 | 5tab_00_cookie_intro.png | 포춘쿠키 인트로(황금 쿠키) |
 | 5tab_06_cookie_cracking.png | 쿠키가 쩍 갈라지는 애니메이션 상태 |
 | 5tab_07_cookie_result.png | 포춘쿠키 결과(예언·행운 번호 6개·운세 정보) |
+
+### 2026-12-29 7종 확장 검증 (390×844 모바일 뷰포트)
+
+- 배경: 혜원님이 6번째 `💭 꿈해몽 사전`(`?tab=dream`)에 이어 7번째 `💘 연애·속마음 타로`(`?tab=love`)를 추가 요청 → 7종 한 번에 검증·배포
+- 임시 미리보기: CodeSandbox `https://qn5777.csb.app/__preview.html?u=...` (390×844 iframe, 배포와 동일 빌드)
+- 상단 탭 7개(🔮 신년운세·🎯 성향테스트·🃏 오늘의 타로·💞 사주 궁합·🥠 포춘쿠키·💭 꿈해몽·💘 연애 타로): 390px에서 4+3 알약형 그리드, 탭 폭 85px(4칸)·115px(3칸), 7개 모두 `scrollWidth == clientWidth`(텍스트 넘침 0), 페이지 가로 스크롤 없음(docW 390 = winW 390)
+- 7개 탭 차례로 클릭 전환 ✓, 모든 화면에서 `window.__errs` 빈 배열(콘솔 에러 0건)
+- 꿈해몽: 90종 로드(동물 26·재물/길몽 16·심리/일상 27·자연/인물 21 / 길몽 55·평몽 21·주의 14), 인기 칩 12·카테고리 필터 5·실시간 검색(`쫓기는` → 2건: 쫓기는 꿈·곰에게 쫓기는 꿈, `심리/일상` 필터 27건)
+  - 칩 `돼지` 클릭 → 상세 해석(길몽·돼지가 나오는 꿈) → `?tab=dream&id=pig` · GA4 `dream_result`(`dream_id: pig`, `dream_title: 돼지가 나오는 꿈`, `dream_grade: 길몽`, `source: chip`)
+  - 딥링크 `?tab=dream&id=teeth` → 주의(흉몽) 결과 복원 · `dream_result`(`source: shared_link`) · 개운템 12종 `rel="sponsored noopener noreferrer"` + 대가성 문구 · 가로 넘침 0
+  - 다른 꿈 찾기 → 검색 카드·목록 복귀 ✓
+- 연애·속마음 타로: 상황 3종(상대 속마음 · 연락·재회운 · 2027 새 인연) 선택 · 카드 5장 중 3장 선택(뒤집기·선택 번호 1/2/3·자리 슬롯 대기/✓)
+  - 상대 속마음 3장(연인 정·교황 역·절제 정) → 호감도 79% · 카드 3장 해석 · 종합 리딩 · 행동 팁 · 매력 아이템(목 기운 3종+다른 기운 4) · `?tab=love&mode=mind&c=6u,5r,14u` · GA4 `love_tarot_result`(`love_mode: mind`, `card_name: 연인, 교황, 절제`, `gauge_value: 79`)
+  - 연락·재회운 3장(별 정·달 정·악마 정) → 연락 가능성 게이지·예상 연락 시점 표시 ✓
+  - 딥링크 `?tab=love&mode=newlove&c=6u,17r,19u` → 인연 도래 지수 83%·예상 시기 2027년 봄(3~5월)·인연 유형·카드 3장(역방향 포함) 복원 · `love_tarot_result`(`source: shared_link`)
+  - 3장 선택 중에는 나머지 카드가 비활성화되지 않고, 3장을 모두 고른 뒤에만 흐림 처리
+- 배포: `der888888/der888888.github.io` `main` 커밋 `ee617ea` 푸시 → https://der888888.github.io/jeongmi-2027/?tab=dream 라이브 200 OK, index.html·app.js·styles.css·dream_data.js·love_data.js sha256 로컬과 일치. 라이브에서 꿈해몽 칩·딥링크(`?tab=dream&id=pig`, `?tab=dream&id=teeth`)·연애 타로 딥링크(`?tab=love&mode=newlove&c=6u,17r,19u`) 동작, `__errs` 빈 배열, GA4 이벤트 전송 확인
+
+스크린샷 (`preview/`, 391×845 캡처 = 390×844 iframe):
+| 파일 | 내용 |
+|---|---|
+| dream_mobile.png | 꿈해몽 결과(돼지가 나오는 꿈 · 길몽) |
+| dream_search_mobile.png | 꿈해몽 첫 화면(7탭 4+3 · 검색 · 인기 꿈 칩 · 카테고리) |
+| dream_list_mobile.png | 카테고리 필터 + 꿈 목록 |
+| dream_items_mobile.png | 개운템·숙면템 섹션 |
+| love_setup_mobile.png | 연애 타로 상황 선택 3종 |
+| love_mobile.png | 상대 속마음 결과(카드 3장 · 호감도 79%) |
+| love_cards_mobile.png | 카드 3장 상세 해석 |
+| love_newlove_mobile.png | 2027 새 인연 결과(인연 도래 지수 83%) |
+| dream_live.png | 라이브(der888888.github.io) 꿈해몽 결과 |
+| love_live.png | 라이브 연애 타로 결과 |
 
 이전 2종 검증 시 스크린샷 (`preview/screenshots/`):
 | 파일 | 내용 |
