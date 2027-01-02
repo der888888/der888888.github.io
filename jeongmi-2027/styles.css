@@ -773,3 +773,15 @@ input::placeholder { color: #b7a58f; font-weight: 500; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
 }
+
+/* ---------- 푸터 자료실 링크 줄 (정적 SEO 페이지 진입) ---------- */
+.footer-links {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 8px;
+  margin: 14px 0 0; padding: 11px 10px; border-radius: 14px;
+  background: rgba(255, 247, 232, .04); border: 1px solid rgba(255, 247, 232, .08);
+  font-size: 12.5px; line-height: 1.5;
+}
+.footer-links a { color: #e7c98f; font-weight: 700; text-decoration: none; }
+.footer-links a:hover { text-decoration: underline; }
+.footer-links a:active { opacity: .7; }
+.footer-links .dot { color: #6d5c4c; font-size: 11px; }

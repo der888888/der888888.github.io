@@ -269,3 +269,54 @@ python3 -m http.server 8765 --directory work/web_fortune
 - 타로·포춘쿠키는 날짜(오늘)와 주제/뽑기 횟수를 시드로 사용하므로 같은 날 같은 조건이면 같은 결과가 나오고, 공유 링크의 시드(카드 번호·seed)로는 언제 열어도 같은 결과가 복원됩니다. 타로 리딩 문구·예언·조언 풀은 `data/tarot_data.js`·`data/cookie_data.js`·`data/compat_data.js`에서 관리합니다.
 - 궁합은 입력한 두 사람의 생년월일(시각·성별 제외)만 사용해 년·월·일주와 오행을 냅니다.
 - 쿠팡 파트너스 링크는 계정 귀속 링크이므로, 가격·재고·품절 여부는 수시로 바뀔 수 있습니다.
+
+---
+
+## 6. 정적 SEO 개별 페이지 (2027-01-02 추가)
+
+A안(`SEO 페이지 깔고 방문자 100명+ 되면 애드센스 신청`)에 따라, 기존 7종 인터랙티브 기능·UI·GA4(`G-HYCB9SCMW4`)·쿠팡 파트너스 링크·대가성 문구를 그대로 둔 채 `jeongmi-2027/` 아래에 **정적 HTML 139장 + `seo.css` + `sitemap.xml` + `robots.txt`**를 추가했습니다.
+
+### 구성
+
+| 경로 | 수 | 내용 |
+|---|---|---|
+| `fortune/zodiac/{slug}.html` | 12 | 2027 정미년 띠별 운세 (rat·ox·tiger·rabbit·dragon·snake·horse·sheep·monkey·rooster·dog·pig) — 2027 미(未)와의 관계(육합·삼합·충·원진·같은 띠·무난), 총운·재물/애정/일·학업/건강·주의점, 출생연도별 표, 다른 띠 링크, FAQ |
+| `fortune/ilgan/{slug}.html` | 10 | 10일간별 운세 (gap·eul·byeong·jeong·mu·gi·gyeong·sin·im·gye) — 천간 정(丁)·지지 미(未)·기(己)의 십신, 월별 십신 표(12개월), FAQ |
+| `fortune/index.html` | 1 | 띠별·일간별 허브 |
+| `dream/{id}.html` + `dream/index.html` | 90+1 | `dream_data.js` 90종 전수(카테고리·길몽/평몽/주의·상세 풀이·상황별 키워드·재물/연애/컨디션·팁·숙면 팁·관련 꿈 4개) + 허브 |
+| `tarot/{slug}.html` + `tarot/index.html` | 22+1 | `tarot_data.js` 메이저 아르카나 22장(정·역방향 의미, 연애/금전/직장·학업/주의, 카드 상징, 오행별 건강 리듬) + 허브 |
+| `guide/index.html` | 1 | 종합 서비스 안내 허브(7종·자료실·고지·FAQ) |
+| `about.html` | 1 | 개인정보처리방침·운영 안내·면책·제휴 고지·문의 |
+| `sitemap.xml` / `robots.txt` / `seo.css` | — | 전체 140 URL(`lastmod 2027-01-02`), `Allow: /` + Sitemap, 공용 스타일 |
+
+- 모든 페이지: 고유 `<title>`·`description`·`canonical`·OG·GA4·JSON-LD(`BreadcrumbList` + `Article` + `FAQPage`, 허브는 `CollectionPage`/`WebPage`), 모바일 390px 대응.
+- CTA: 띠별·일간별 → `../../?tab=fortune`, 꿈해몽 → `../?tab=dream`(+`&id=`), 타로 → `../?tab=tarot`(+`&card=&or=u`). SEO 페이지에는 제휴 링크·광고 배너 없음.
+- 메인 `index.html` 변경(최소 침습): `<head>`에 `canonical`·`og:url`·`og:site_name`·`og:locale`·`WebSite` JSON-LD 추가, `<footer>` 맨 아래 `.footer-links` 5링크(`📚 2027 띠별 운세 · 일간별 운세 · 꿈해몽 사전 · 타로 카드 해석 · 서비스 안내`) 추가 + `styles.css` 끝에 `.footer-links` 룰 4개. `app.js`·7탭 마크업·동작은 무변경.
+
+### 빌드·검증 (재현)
+
+```bash
+# 1) 소스(work/web_fortune)의 index.html·styles.css·README.md를 repo jeongmi-2027/ 로 복사한 뒤
+python3 work/web_fortune/scripts/build_seo.py            # 기본 출력: work/repos/der888888.github.io/jeongmi-2027
+python3 work/web_fortune/scripts/build_seo.py --out DIR  # 다른 폴더에 미리보기 빌드
+python3 work/web_fortune/scripts/validate_seo.py [DIR]   # 로컬 검증 (144 항목, 깨진 링크 0)
+```
+
+- `scripts/jsdata.py` — `data/*.js` IIFE를 esprima AST로 읽어 dict 화(이 워크스페이스에 node 없음)
+- `scripts/seo_content.py` — 띠 12·일간 10·타로 카드 상징 저자 해설. 십신·관계 값은 `build_seo.py`에서 `app.js`와 같은 `tenGod()`·`zodiacRelation()`으로 계산하며, 저자 해설 전제와 어긋나면 빌드 시 assert 로 중단
+- `scripts/seo_layout.py` — head/OG/GA4/JSON-LD/헤더/푸터/CTA 공용 템플릿
+- `scripts/validate_seo.py` — title/description/canonical 전수 고유, 내부 링크 3,060개 존재, sitemap 파싱·대상 파일, robots, JSON-LD, h1, 본문 길이, 일간 십신·월별 표·띠 관계·꿈/타로 원문 일치, 메인 7탭·푸터 링크 확인
+- `preview/publish_csb_seo.py` — localhost 차단 브라우저용 임시 공개 미리보기(CodeSandbox) + 390×844 iframe 하네스(`__preview.html?u=<path>&y=<scroll>`). 최종 배포 아님
+
+### 검증 기록 (2026-12-29 빌드 · CodeSandbox 미리보기 390×844 iframe)
+
+- `validate_seo.py`: HTML 140(메인 포함) · title/description/canonical 140/140 고유 · 내부 링크 3,060개 깨짐 0 · sitemap 140 URL `lastmod 2027-01-02` 일관 · robots OK · errors 0 / warnings 0
+- 브라우저(390×844): 메인 첫 화면·푸터 링크 줄, `fortune/zodiac/horse.html`, `fortune/ilgan/gap.html`, `dream/pig.html`, `tarot/death.html`, `guide/index.html` — `window.__errs` 0, `documentElement.scrollWidth` 375(≤390, 가로 스크롤 없음), 본문 요소 뷰포트 넘침 0
+- 메인 회귀: 7탭(신년운세·성향테스트·오늘의 타로·사주 궁합·포춘쿠키·꿈해몽·연애 타로) 그대로, 꿈해몽 탭 전환 시 90종 목록 렌더, 가이드 CTA → `/?tab=fortune` 이동, `?tab=fortune&d=19950515&c=s&g=f` 결과(乙亥·辛巳·丙午, 병화, 73점 중길, 겁재의 해, 대운 갑신) 정상 · 콘솔 에러 0
+- 스크린샷: `preview/seo_screenshots/` (`seo_main_top`, `seo_main_footer`, `seo_zodiac_horse_top`, `seo_zodiac_horse_mid`, `seo_ilgan_gap_table`, `seo_dream_pig_top`, `seo_tarot_death_top`)
+
+### Search Console / 서치어드바이저 메모
+
+- 제출할 사이트맵: `https://der888888.github.io/jeongmi-2027/sitemap.xml`
+- `robots.txt`는 `https://der888888.github.io/jeongmi-2027/robots.txt`에 있음. 단 **Google은 호스트 루트(`https://der888888.github.io/robots.txt`)만 읽으므로** 현재 서브폴더 robots.txt는 Google 크롤링 제어에는 쓰이지 않음(루트 robots.txt는 404, 미생성 — 저장소 루트는 다른 프로젝트와 공유하므로 건드리지 않음). Google Search Console의 URL 접두어 속성 `https://der888888.github.io/jeongmi-2027/` 등록 후 sitemap 제출을 권장.
+- 네이버 서치어드바이저는 `robots.txt`·`sitemap.xml` 주소를 직접 제출하는 방식이라 서브폴더 파일도 사용 가능.
